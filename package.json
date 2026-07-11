@@ -1,0 +1,18 @@
+{
+  "name": "bhm-time-management",
+  "version": "0.1.0",
+  "private": true,
+  "description": "BHM Time Management System - MVP",
+  "scripts": {
+    "dev:frontend": "npm --prefix frontend start",
+    "dev:backend": "npm --prefix backend run start:dev",
+    "build:frontend": "npm --prefix frontend run build",
+    "build:backend": "npm --prefix backend run build",
+    "test:frontend": "npm --prefix frontend test -- --watch=false",
+    "test:backend": "npm --prefix backend test",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "prisma:validate": "npm --prefix backend run prisma:validate",
+    "prisma:generate": "npm --prefix backend run prisma:generate"
+  }
+}

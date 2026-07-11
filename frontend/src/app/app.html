@@ -1,0 +1,113 @@
+<main class="min-h-screen bg-slate-950 text-slate-100">
+  <section class="mx-auto flex min-h-screen w-full max-w-6xl items-center px-5 py-8">
+    <div class="grid w-full gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
+      <div class="space-y-6">
+        <div class="inline-flex rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-sm text-cyan-100">
+          BHM RH - MVP sécurisé
+        </div>
+
+        <div class="space-y-4">
+          <h1 class="max-w-2xl text-4xl font-semibold tracking-tight text-white md:text-5xl">
+            Gestion moderne des horaires, scans et exports RH.
+          </h1>
+          <p class="max-w-xl text-base leading-7 text-slate-300">
+            Première unité fonctionnelle: authentification simple pour le Responsable RH et
+            l'Administrateur. Les modules scan, import, validation et export seront ajoutés un par un.
+          </p>
+        </div>
+
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div class="rounded-xl border border-white/10 bg-white/5 p-4">
+            <p class="text-sm text-slate-400">Rôles MVP</p>
+            <p class="mt-1 font-medium text-white">Administrateur, Responsable RH</p>
+          </div>
+          <div class="rounded-xl border border-white/10 bg-white/5 p-4">
+            <p class="text-sm text-slate-400">Flux suivant</p>
+            <p class="mt-1 font-medium text-white">Employés, documents, scan mobile</p>
+          </div>
+        </div>
+      </div>
+
+      <section class="rounded-2xl border border-white/10 bg-white p-6 text-slate-950 shadow-2xl shadow-cyan-950/40">
+        @if (!user()) {
+          <div class="mb-6">
+            <p class="text-sm font-medium text-cyan-700">Connexion</p>
+            <h2 class="mt-1 text-2xl font-semibold">Accéder au système</h2>
+          </div>
+
+          <form class="space-y-4" (ngSubmit)="login()">
+            <label class="block">
+              <span class="text-sm font-medium text-slate-700">Email</span>
+              <input
+                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
+                name="email"
+                type="email"
+                [ngModel]="email()"
+                (ngModelChange)="email.set($event)"
+                autocomplete="email"
+              />
+            </label>
+
+            <label class="block">
+              <span class="text-sm font-medium text-slate-700">Mot de passe</span>
+              <input
+                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
+                name="password"
+                type="password"
+                [ngModel]="password()"
+                (ngModelChange)="password.set($event)"
+                autocomplete="current-password"
+              />
+            </label>
+
+            @if (error()) {
+              <p class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ error() }}</p>
+            }
+
+            <button
+              class="w-full rounded-lg bg-cyan-700 px-4 py-2.5 font-medium text-white transition hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-60"
+              type="submit"
+              [disabled]="loading()"
+            >
+              {{ loading() ? 'Connexion...' : 'Se connecter' }}
+            </button>
+          </form>
+        } @else {
+          <div class="mb-6 flex items-start justify-between gap-4">
+            <div>
+              <p class="text-sm font-medium text-cyan-700">Session active</p>
+              <h2 class="mt-1 text-2xl font-semibold">Tableau de bord RH</h2>
+            </div>
+            <button class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50" type="button" (click)="logout()">
+              Sortir
+            </button>
+          </div>
+
+          <div class="rounded-xl bg-slate-50 p-4">
+            <p class="font-medium">{{ user()?.fullName || user()?.email }}</p>
+            <p class="mt-1 text-sm text-slate-600">{{ user()?.email }} - {{ user()?.role }}</p>
+          </div>
+
+          <div class="mt-5 grid gap-3 sm:grid-cols-2">
+            <div class="rounded-xl border border-slate-200 p-4">
+              <p class="font-medium">Scan mobile</p>
+              <p class="mt-1 text-sm text-slate-500">QR code et photos multiples.</p>
+            </div>
+            <div class="rounded-xl border border-slate-200 p-4">
+              <p class="font-medium">Import employés</p>
+              <p class="mt-1 text-sm text-slate-500">Synchronisation mensuelle.</p>
+            </div>
+            <div class="rounded-xl border border-slate-200 p-4">
+              <p class="font-medium">Validation</p>
+              <p class="mt-1 text-sm text-slate-500">Correction avant calcul.</p>
+            </div>
+            <div class="rounded-xl border border-slate-200 p-4">
+              <p class="font-medium">Export ERP</p>
+              <p class="mt-1 text-sm text-slate-500">Excel et PDF archivés.</p>
+            </div>
+          </div>
+        }
+      </section>
+    </div>
+  </section>
+</main>

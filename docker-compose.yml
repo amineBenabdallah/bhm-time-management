@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: bhm-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bhm
+      POSTGRES_PASSWORD: bhm_password
+      POSTGRES_DB: bhm_time_management
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bhm -d bhm_time_management"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
