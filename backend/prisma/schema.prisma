@@ -16,17 +16,96 @@ enum UserRole {
   RESPONSABLE_RH
 }
 
+enum EmployeeImportStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+enum EmployeeImportAction {
+  NEW
+  UPDATE
+  UNCHANGED
+  REACTIVATE
+  DEACTIVATE
+  INVALID
+}
+
 model User {
-  id           String    @id @default(uuid())
-  email        String    @unique
-  passwordHash String
-  fullName     String?
-  role         UserRole  @default(RESPONSABLE_RH)
-  isActive     Boolean   @default(true)
-  lastLoginAt  DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id                       String           @id @default(uuid())
+  email                    String           @unique
+  passwordHash             String
+  fullName                 String?
+  role                     UserRole         @default(RESPONSABLE_RH)
+  isActive                 Boolean          @default(true)
+  lastLoginAt              DateTime?
+  createdAt                DateTime         @default(now())
+  updatedAt                DateTime         @updatedAt
+  createdEmployeeImports   EmployeeImport[] @relation("CreatedEmployeeImports")
+  confirmedEmployeeImports EmployeeImport[] @relation("ConfirmedEmployeeImports")
 
   @@index([role])
   @@index([isActive])
+}
+
+model Employee {
+  id             String              @id @default(uuid())
+  matricule      String              @unique
+  firstName      String?
+  lastName       String?
+  fullName       String
+  jobTitle       String?
+  department     String?
+  isActive       Boolean             @default(true)
+  importedAt     DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  importRows     EmployeeImportRow[]
+
+  @@index([fullName])
+  @@index([isActive])
+  @@index([department])
+}
+
+model EmployeeImport {
+  id            String               @id @default(uuid())
+  period        String
+  fileName      String
+  status        EmployeeImportStatus @default(PENDING)
+  summary       Json
+  createdById   String
+  confirmedById String?
+  createdAt     DateTime             @default(now())
+  confirmedAt   DateTime?
+  createdBy     User                 @relation("CreatedEmployeeImports", fields: [createdById], references: [id])
+  confirmedBy   User?                @relation("ConfirmedEmployeeImports", fields: [confirmedById], references: [id])
+  rows          EmployeeImportRow[]
+
+  @@index([period])
+  @@index([status])
+  @@index([createdById])
+  @@index([confirmedById])
+}
+
+model EmployeeImportRow {
+  id             String               @id @default(uuid())
+  importId       String
+  employeeId     String?
+  matricule      String?
+  firstName      String?
+  lastName       String?
+  fullName       String?
+  jobTitle       String?
+  department     String?
+  action         EmployeeImportAction
+  errors         Json
+  rawData        Json
+  createdAt      DateTime             @default(now())
+  import         EmployeeImport       @relation(fields: [importId], references: [id], onDelete: Cascade)
+  employee       Employee?            @relation(fields: [employeeId], references: [id])
+
+  @@index([importId])
+  @@index([employeeId])
+  @@index([action])
+  @@index([matricule])
 }

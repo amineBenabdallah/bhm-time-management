@@ -46,7 +46,7 @@ export class AuthService {
     localStorage.removeItem(TOKEN_KEY);
   }
 
-  private authHeaders() {
+  authHeaders() {
     const token = this.getToken();
     return token
       ? new HttpHeaders({ Authorization: `Bearer ${token}` })

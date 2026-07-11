@@ -24,7 +24,7 @@ describe('AppController (e2e)', () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    await app?.close();
   });
 
   it('/ (GET)', () => {
@@ -53,6 +53,54 @@ describe('AppController (e2e)', () => {
       .expect(({ body }) => {
         expect(body.email).toBe('amine.benabdallah017@gmail.com');
         expect(body.role).toBe('ADMIN');
+      });
+  });
+
+  it('/employees/imports preview and confirm', async () => {
+    const loginResponse = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({
+        email: 'amine.benabdallah017@gmail.com',
+        password: 'Admin@123456',
+      })
+      .expect(201);
+    const token = loginResponse.body.accessToken as string;
+    const suffix = Date.now();
+    const csv = [
+      'matricule;nom;prenom;poste;service',
+      `TST-${suffix}-1;Benali;Amine;Chef equipe;Chantier A`,
+      `TST-${suffix}-2;Mansouri;Sara;RH;Administration`,
+    ].join('\n');
+
+    const importResponse = await request(app.getHttpServer())
+      .post('/employees/imports')
+      .set('Authorization', `Bearer ${token}`)
+      .field('period', '2026-07')
+      .attach('file', Buffer.from(csv), {
+        filename: 'employees.csv',
+        contentType: 'text/csv',
+      })
+      .expect(201);
+
+    expect(importResponse.body.summary.NEW).toBeGreaterThanOrEqual(2);
+    expect(importResponse.body.status).toBe('PENDING');
+
+    await request(app.getHttpServer())
+      .post(`/employees/imports/${importResponse.body.id}/confirm`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201)
+      .expect(({ body }) => {
+        expect(body.status).toBe('CONFIRMED');
+      });
+
+    await request(app.getHttpServer())
+      .get('/employees')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect(({ body }) => {
+        const matricules = body.map((employee: { matricule: string }) => employee.matricule);
+        expect(matricules).toContain(`TST-${suffix}-1`);
+        expect(matricules).toContain(`TST-${suffix}-2`);
       });
   });
 });
