@@ -72,6 +72,7 @@ model DocumentFile {
   storageProvider StorageProvider @default(LOCAL)
   storageKey      String
   publicId        String?
+  storageMetadata Json?
   uploadedById    String
   uploadedAt      DateTime        @default(now())
   uploadedBy      User            @relation("UploadedDocuments", fields: [uploadedById], references: [id])

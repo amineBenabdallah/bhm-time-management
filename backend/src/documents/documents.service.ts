@@ -52,6 +52,8 @@ export class DocumentsService {
         size: file.size,
         storageProvider: stored.storageProvider,
         storageKey: stored.storageKey,
+        publicId: stored.publicId,
+        storageMetadata: stored.metadata,
         uploadedById: user.id,
       },
       include: {
@@ -68,7 +70,7 @@ export class DocumentsService {
       throw new NotFoundException('Document introuvable.');
     }
 
-    const stream = await this.storage.createReadStream(document.storageKey);
+    const stream = await this.storage.createReadStream(document);
 
     return {
       document,

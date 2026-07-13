@@ -127,7 +127,7 @@ describe('AppController (e2e)', () => {
       .expect(201);
 
     expect(uploadResponse.body.originalName).toBe('feuille-horaire.txt');
-    expect(uploadResponse.body.storageProvider).toBe('LOCAL');
+    expect(['CLOUDINARY', 'LOCAL']).toContain(uploadResponse.body.storageProvider);
 
     await request(app.getHttpServer())
       .get('/documents?period=2026-07')

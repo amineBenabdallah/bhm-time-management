@@ -1,5 +1,6 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { ConfigService } from '@nestjs/config';
 import { tmpdir } from 'node:os';
 import { DocumentStorageService } from './document-storage.service';
 
@@ -19,7 +20,9 @@ describe('DocumentStorageService', () => {
   });
 
   it('stores a file privately on local disk', async () => {
-    const service = new DocumentStorageService();
+    const service = new DocumentStorageService({
+      get: jest.fn().mockReturnValue(undefined),
+    } as unknown as ConfigService);
     const stored = await service.save(
       {
         originalname: 'Feuille horaire juillet.pdf',
