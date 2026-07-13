@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module';
+import { DocumentsModule } from './documents/documents.module';
 import { EmployeesModule } from './employees/employees.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -12,6 +13,7 @@ import { AppService } from './app.service';
       envFilePath: ['backend/.env', '.env'],
     }),
     AuthModule,
+    DocumentsModule,
     EmployeesModule,
   ],
   controllers: [AppController],

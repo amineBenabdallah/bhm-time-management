@@ -31,6 +31,19 @@ enum EmployeeImportAction {
   INVALID
 }
 
+enum DocumentType {
+  EMPLOYEE_LIST
+  POINTEUSE_REPORT
+  TIME_SHEET_SCAN
+  ERP_EXPORT
+  OTHER
+}
+
+enum StorageProvider {
+  LOCAL
+  CLOUDINARY
+}
+
 model User {
   id                       String           @id @default(uuid())
   email                    String           @unique
@@ -43,9 +56,30 @@ model User {
   updatedAt                DateTime         @updatedAt
   createdEmployeeImports   EmployeeImport[] @relation("CreatedEmployeeImports")
   confirmedEmployeeImports EmployeeImport[] @relation("ConfirmedEmployeeImports")
+  uploadedDocuments        DocumentFile[]   @relation("UploadedDocuments")
 
   @@index([role])
   @@index([isActive])
+}
+
+model DocumentFile {
+  id              String          @id @default(uuid())
+  type            DocumentType
+  period          String
+  originalName    String
+  mimeType        String
+  size            Int
+  storageProvider StorageProvider @default(LOCAL)
+  storageKey      String
+  publicId        String?
+  uploadedById    String
+  uploadedAt      DateTime        @default(now())
+  uploadedBy      User            @relation("UploadedDocuments", fields: [uploadedById], references: [id])
+
+  @@index([type])
+  @@index([period])
+  @@index([uploadedById])
+  @@index([uploadedAt])
 }
 
 model Employee {

@@ -88,7 +88,7 @@
             <p class="mt-1 text-sm text-slate-600">{{ user()?.email }} - {{ user()?.role }}</p>
           </div>
 
-          <div class="mt-5 grid gap-3 sm:grid-cols-2">
+          <div class="mt-5 grid gap-3 sm:grid-cols-3">
             <div class="rounded-xl border border-cyan-200 bg-cyan-50 p-4">
               <p class="font-medium">Import employés</p>
               <p class="mt-1 text-sm text-cyan-800">Unité MVP active.</p>
@@ -96,6 +96,10 @@
             <div class="rounded-xl border border-slate-200 p-4">
               <p class="font-medium">Employés en base</p>
               <p class="mt-1 text-sm text-slate-500">{{ employees().length }} enregistré(s).</p>
+            </div>
+            <div class="rounded-xl border border-slate-200 p-4">
+              <p class="font-medium">Documents archivés</p>
+              <p class="mt-1 text-sm text-slate-500">{{ documents().length }} pour la période.</p>
             </div>
           </div>
 
@@ -195,6 +199,106 @@
               </div>
             </div>
           }
+
+          <div class="mt-5 rounded-xl border border-slate-200 p-4">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p class="font-medium">Gestion des fichiers</p>
+                <p class="text-sm text-slate-500">Upload sécurisé et archive par période.</p>
+              </div>
+              <button class="text-sm font-medium text-cyan-700" type="button" (click)="loadDocuments()">Actualiser</button>
+            </div>
+
+            <div class="flex flex-wrap items-end gap-3">
+              <label class="min-w-32 flex-1">
+                <span class="text-sm font-medium text-slate-700">Période</span>
+                <input
+                  class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
+                  name="documentPeriod"
+                  type="month"
+                  [ngModel]="documentPeriod()"
+                  (ngModelChange)="documentPeriod.set($event); loadDocuments()"
+                />
+              </label>
+
+              <label class="min-w-52 flex-1">
+                <span class="text-sm font-medium text-slate-700">Type</span>
+                <select
+                  class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
+                  name="documentType"
+                  [ngModel]="documentType()"
+                  (ngModelChange)="documentType.set($event)"
+                >
+                  @for (type of documentTypes; track type.value) {
+                    <option [value]="type.value">{{ type.label }}</option>
+                  }
+                </select>
+              </label>
+
+              <label class="min-w-52 flex-[2]">
+                <span class="text-sm font-medium text-slate-700">Fichier</span>
+                <input
+                  class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  type="file"
+                  (change)="onDocumentFileSelected($event)"
+                />
+              </label>
+
+              <button
+                class="rounded-lg bg-slate-950 px-4 py-2.5 font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                type="button"
+                [disabled]="documentLoading() || !documentFile()"
+                (click)="uploadDocument()"
+              >
+                Archiver
+              </button>
+            </div>
+
+            @if (documentFile()) {
+              <p class="mt-3 text-sm text-slate-500">Fichier sélectionné: {{ documentFile()?.name }}</p>
+            }
+
+            @if (documentError()) {
+              <p class="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ documentError() }}</p>
+            }
+
+            @if (documentSuccess()) {
+              <p class="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{{ documentSuccess() }}</p>
+            }
+
+            <div class="mt-4 max-h-60 overflow-auto rounded-lg border border-slate-200">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-slate-500">
+                  <tr>
+                    <th class="px-3 py-2">Document</th>
+                    <th class="px-3 py-2">Type</th>
+                    <th class="px-3 py-2">Stockage</th>
+                    <th class="px-3 py-2">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (doc of documents(); track doc.id) {
+                    <tr class="border-t border-slate-100">
+                      <td class="px-3 py-2">{{ doc.originalName }}</td>
+                      <td class="px-3 py-2">{{ doc.type }}</td>
+                      <td class="px-3 py-2">{{ doc.storageProvider }}</td>
+                      <td class="px-3 py-2">
+                        <button class="text-sm font-medium text-cyan-700" type="button" (click)="downloadDocument(doc)">
+                          Télécharger
+                        </button>
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td class="px-3 py-6 text-center text-slate-500" colspan="4">
+                        Aucun document archivé pour cette période.
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
 
           <div class="mt-5 rounded-xl border border-slate-200 p-4">
             <div class="mb-3 flex items-center justify-between">

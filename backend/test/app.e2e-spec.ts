@@ -103,4 +103,47 @@ describe('AppController (e2e)', () => {
         expect(matricules).toContain(`TST-${suffix}-2`);
       });
   });
+
+  it('/documents upload, list and secure download', async () => {
+    const loginResponse = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({
+        email: 'amine.benabdallah017@gmail.com',
+        password: 'Admin@123456',
+      })
+      .expect(201);
+    const token = loginResponse.body.accessToken as string;
+    const content = `document-${Date.now()}`;
+
+    const uploadResponse = await request(app.getHttpServer())
+      .post('/documents')
+      .set('Authorization', `Bearer ${token}`)
+      .field('period', '2026-07')
+      .field('type', 'TIME_SHEET_SCAN')
+      .attach('file', Buffer.from(content), {
+        filename: 'feuille-horaire.txt',
+        contentType: 'text/plain',
+      })
+      .expect(201);
+
+    expect(uploadResponse.body.originalName).toBe('feuille-horaire.txt');
+    expect(uploadResponse.body.storageProvider).toBe('LOCAL');
+
+    await request(app.getHttpServer())
+      .get('/documents?period=2026-07')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect(({ body }) => {
+        const ids = body.map((document: { id: string }) => document.id);
+        expect(ids).toContain(uploadResponse.body.id);
+      });
+
+    await request(app.getHttpServer())
+      .get(`/documents/${uploadResponse.body.id}/download`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect(({ text }) => {
+        expect(text).toBe(content);
+      });
+  });
 });
