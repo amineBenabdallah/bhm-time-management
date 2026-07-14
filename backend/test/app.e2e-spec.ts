@@ -362,5 +362,25 @@ describe('AppController (e2e)', () => {
 
     expect(workedLine.valueNumber).toBe('9');
     expect(holidayLine.valueNumber).toBe('9');
+
+    const exportResponse = await request(app.getHttpServer())
+      .post('/payroll-exports')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ calculationRunId: calculationResponse.body.id })
+      .expect(201);
+
+    expect(exportResponse.body.format).toBe('XLSX');
+    expect(exportResponse.body.status).toBe('GENERATED');
+    expect(exportResponse.body.documentFile.type).toBe('ERP_EXPORT');
+    expect(exportResponse.body.summary.lines).toBeGreaterThan(0);
+
+    await request(app.getHttpServer())
+      .get(`/documents/${exportResponse.body.documentFile.id}/download`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect(({ headers, text }) => {
+        expect(headers['content-type']).toContain('spreadsheetml.sheet');
+        expect(text.length).toBeGreaterThan(1000);
+      });
   });
 });

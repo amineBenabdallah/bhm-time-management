@@ -9,6 +9,8 @@ import { DocumentFile, DocumentType } from './core/documents/documents.models';
 import { DocumentsService } from './core/documents/documents.service';
 import { Employee, EmployeeImport } from './core/employees/employees.models';
 import { EmployeesService } from './core/employees/employees.service';
+import { PayrollExport } from './core/exports/payroll-exports.models';
+import { PayrollExportsService } from './core/exports/payroll-exports.service';
 import { OcrJob } from './core/ocr/ocr.models';
 import { OcrService } from './core/ocr/ocr.service';
 import { ScanSession } from './core/scan/scan.models';
@@ -43,6 +45,8 @@ export class App implements OnInit {
   protected readonly validationSuccess = signal('');
   protected readonly calculationError = signal('');
   protected readonly calculationSuccess = signal('');
+  protected readonly exportError = signal('');
+  protected readonly exportSuccess = signal('');
   protected readonly loading = signal(false);
   protected readonly employeeImportLoading = signal(false);
   protected readonly documentLoading = signal(false);
@@ -51,6 +55,7 @@ export class App implements OnInit {
   protected readonly ocrLoading = signal(false);
   protected readonly validationLoading = signal(false);
   protected readonly calculationLoading = signal(false);
+  protected readonly exportLoading = signal(false);
   protected readonly user = signal<AuthUser | null>(null);
   protected readonly documents = signal<DocumentFile[]>([]);
   protected readonly employees = signal<Employee[]>([]);
@@ -69,6 +74,8 @@ export class App implements OnInit {
   protected readonly validationEntries = signal<ValidatedTimeEntry[]>([]);
   protected readonly calculationRuns = signal<CalculationRun[]>([]);
   protected readonly latestCalculationRun = signal<CalculationRun | null>(null);
+  protected readonly payrollExports = signal<PayrollExport[]>([]);
+  protected readonly latestPayrollExport = signal<PayrollExport | null>(null);
   protected readonly rubriques = signal<PayrollRubrique[]>([]);
   protected readonly holidays = signal<Holiday[]>([]);
   protected readonly scanPeriod = signal(this.currentPeriod());
@@ -91,6 +98,7 @@ export class App implements OnInit {
     private readonly calculationsService: CalculationsService,
     private readonly documentsService: DocumentsService,
     private readonly employeesService: EmployeesService,
+    private readonly payrollExportsService: PayrollExportsService,
     private readonly ocrService: OcrService,
     private readonly scanService: ScanService,
     private readonly timeClockService: TimeClockService,
@@ -154,6 +162,8 @@ export class App implements OnInit {
     this.validationEntries.set([]);
     this.calculationRuns.set([]);
     this.latestCalculationRun.set(null);
+    this.payrollExports.set([]);
+    this.latestPayrollExport.set(null);
     this.rubriques.set([]);
     this.holidays.set([]);
   }
@@ -297,6 +307,7 @@ export class App implements OnInit {
       next: (holidays) => this.holidays.set(holidays),
       error: () => this.calculationError.set('Impossible de charger les jours fériés.'),
     });
+    this.loadPayrollExports();
   }
 
   saveHoliday() {
@@ -332,6 +343,42 @@ export class App implements OnInit {
       error: () => {
         this.calculationError.set('Calcul impossible: vérifier que les lignes sont validées.');
         this.calculationLoading.set(false);
+      },
+    });
+  }
+
+  loadPayrollExports() {
+    this.payrollExportsService.listExports(this.documentPeriod()).subscribe({
+      next: (exports) => {
+        this.payrollExports.set(exports);
+        this.latestPayrollExport.set(exports[0] ?? null);
+      },
+      error: () => this.exportError.set('Impossible de charger les exports.'),
+    });
+  }
+
+  createPayrollExport() {
+    const run = this.latestCalculationRun();
+    if (!run) {
+      this.exportError.set('Lancer un calcul avant export.');
+      return;
+    }
+
+    this.exportLoading.set(true);
+    this.exportError.set('');
+    this.exportSuccess.set('');
+
+    this.payrollExportsService.createExport(run.id).subscribe({
+      next: (payrollExport) => {
+        this.latestPayrollExport.set(payrollExport);
+        this.exportSuccess.set('Export ERP généré et archivé.');
+        this.exportLoading.set(false);
+        this.loadPayrollExports();
+        this.loadDocuments();
+      },
+      error: () => {
+        this.exportError.set('Export impossible.');
+        this.exportLoading.set(false);
       },
     });
   }

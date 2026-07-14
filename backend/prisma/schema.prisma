@@ -90,6 +90,15 @@ enum RubriqueOperation {
   FIXED_ZERO
 }
 
+enum ExportFormat {
+  XLSX
+}
+
+enum ExportStatus {
+  GENERATED
+  FAILED
+}
+
 model User {
   id                       String           @id @default(uuid())
   email                    String           @unique
@@ -108,6 +117,7 @@ model User {
   createdOcrJobs           OcrJob[]         @relation("CreatedOcrJobs")
   validatedTimeEntries     ValidatedTimeEntry[] @relation("ValidatedTimeEntries")
   calculationRuns          CalculationRun[] @relation("CreatedCalculationRuns")
+  payrollExports           PayrollExport[] @relation("CreatedPayrollExports")
 
   @@index([role])
   @@index([isActive])
@@ -130,6 +140,7 @@ model DocumentFile {
   scanPhotos      ScanPhoto[]
   timeClockImports TimeClockImport[]
   ocrJobs         OcrJob[]
+  payrollExports PayrollExport[]
 
   @@index([type])
   @@index([period])
@@ -377,6 +388,7 @@ model CalculationRun {
   completedAt   DateTime?
   createdBy     User                 @relation("CreatedCalculationRuns", fields: [createdById], references: [id])
   lines         CalculationLine[]
+  exports       PayrollExport[]
 
   @@index([period])
   @@index([status])
@@ -413,4 +425,28 @@ model Holiday {
   updatedAt DateTime @updatedAt
 
   @@index([date])
+}
+
+model PayrollExport {
+  id             String        @id @default(uuid())
+  period         String
+  format         ExportFormat  @default(XLSX)
+  status         ExportStatus  @default(GENERATED)
+  fileName       String
+  summary        Json
+  calculationRunId String
+  documentFileId String
+  createdById    String
+  createdAt      DateTime      @default(now())
+  calculationRun CalculationRun @relation(fields: [calculationRunId], references: [id])
+  documentFile   DocumentFile   @relation(fields: [documentFileId], references: [id])
+  createdBy      User           @relation("CreatedPayrollExports", fields: [createdById], references: [id])
+
+  @@index([period])
+  @@index([format])
+  @@index([status])
+  @@index([calculationRunId])
+  @@index([documentFileId])
+  @@index([createdById])
+  @@index([createdAt])
 }

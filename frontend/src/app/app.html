@@ -534,6 +534,76 @@
           <div class="mt-5 rounded-xl border border-slate-200 p-4">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
               <div>
+                <p class="font-medium">Export vers ERP BHM</p>
+                <p class="text-sm text-slate-500">Générer un fichier Excel à partir du dernier calcul de la période.</p>
+              </div>
+              <div class="flex gap-2">
+                <button class="text-sm font-medium text-cyan-700" type="button" (click)="loadPayrollExports()">Actualiser</button>
+                <button
+                  class="rounded-lg bg-slate-950 px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
+                  type="button"
+                  [disabled]="exportLoading() || !latestCalculationRun()"
+                  (click)="createPayrollExport()"
+                >
+                  {{ exportLoading() ? 'Export...' : 'Générer Excel' }}
+                </button>
+              </div>
+            </div>
+
+            @if (exportError()) {
+              <p class="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ exportError() }}</p>
+            }
+
+            @if (exportSuccess()) {
+              <p class="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{{ exportSuccess() }}</p>
+            }
+
+            @if (latestPayrollExport()) {
+              <div class="mb-3 grid grid-cols-2 gap-2 text-center text-sm sm:grid-cols-4">
+                <div class="rounded-lg bg-slate-50 p-2"><b>{{ latestPayrollExport()?.format }}</b><br />Format</div>
+                <div class="rounded-lg bg-slate-50 p-2"><b>{{ latestPayrollExport()?.summary?.employees }}</b><br />Employés</div>
+                <div class="rounded-lg bg-slate-50 p-2"><b>{{ latestPayrollExport()?.summary?.rubriques }}</b><br />Rubriques</div>
+                <div class="rounded-lg bg-slate-50 p-2"><b>{{ latestPayrollExport()?.summary?.lines }}</b><br />Lignes</div>
+              </div>
+            }
+
+            <div class="max-h-56 overflow-auto rounded-lg border border-slate-200">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-slate-500">
+                  <tr>
+                    <th class="px-3 py-2">Fichier</th>
+                    <th class="px-3 py-2">Statut</th>
+                    <th class="px-3 py-2">Créé le</th>
+                    <th class="px-3 py-2">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (payrollExport of payrollExports(); track payrollExport.id) {
+                    <tr class="border-t border-slate-100">
+                      <td class="px-3 py-2">{{ payrollExport.fileName }}</td>
+                      <td class="px-3 py-2">{{ payrollExport.status }}</td>
+                      <td class="px-3 py-2">{{ payrollExport.createdAt | date: 'yyyy-MM-dd HH:mm' }}</td>
+                      <td class="px-3 py-2">
+                        <button class="text-sm font-medium text-cyan-700" type="button" (click)="downloadDocument(payrollExport.documentFile)">
+                          Télécharger
+                        </button>
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td class="px-3 py-6 text-center text-slate-500" colspan="4">
+                        Aucun export généré pour cette période.
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="mt-5 rounded-xl border border-slate-200 p-4">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div>
                 <p class="font-medium">Import du rapport pointeuse</p>
                 <p class="text-sm text-slate-500">Importer le fichier de présence administratif pour la période.</p>
               </div>

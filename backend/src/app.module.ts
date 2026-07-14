@@ -5,6 +5,7 @@ import { CalculationsModule } from './calculations/calculations.module';
 import { DocumentsModule } from './documents/documents.module';
 import { EmployeesModule } from './employees/employees.module';
 import { OcrModule } from './ocr/ocr.module';
+import { PayrollExportModule } from './exports/payroll-export.module';
 import { ScanModule } from './scan/scan.module';
 import { TimeClockModule } from './time-clock/time-clock.module';
 import { ValidationsModule } from './validations/validations.module';
@@ -22,6 +23,7 @@ import { AppService } from './app.service';
     DocumentsModule,
     EmployeesModule,
     OcrModule,
+    PayrollExportModule,
     ScanModule,
     TimeClockModule,
     ValidationsModule,
