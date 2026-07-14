@@ -475,8 +475,15 @@
                 <label><span>Période</span><input type="month" [ngModel]="employeeImportPeriod()" (ngModelChange)="employeeImportPeriod.set($event)" /></label>
                 <input type="file" accept=".xlsx,.csv" (change)="onEmployeeFileSelected($event)" />
                 <div class="actions">
-                  <button class="secondary" type="button" [disabled]="employeeImportLoading()" (click)="previewEmployeeImport()">Prévisualiser</button>
-                  <button class="primary" type="button" [disabled]="employeeImportLoading() || !employeeImport()" (click)="confirmEmployeeImport()">Confirmer</button>
+                  <button class="secondary" type="button" [disabled]="employeeImportLoading() || !employeeFile()" (click)="previewEmployeeImport()">Réanalyser</button>
+                  <button
+                    class="primary"
+                    type="button"
+                    [disabled]="employeeImportLoading() || !employeeImport() || employeeImport()?.status !== 'PENDING' || (employeeImport()?.summary?.INVALID ?? 0) > 0"
+                    (click)="confirmEmployeeImport()"
+                  >
+                    Confirmer
+                  </button>
                 </div>
                 @if (employeeError()) {
                   <p class="alert error">{{ employeeError() }}</p>
@@ -485,7 +492,39 @@
                   <p class="alert success">{{ employeeSuccess() }}</p>
                 }
                 @if (employeeImport(); as preview) {
-                  <p class="muted">Total {{ preview.summary.total }} - nouveaux {{ preview.summary.NEW }} - MAJ {{ preview.summary.UPDATE }} - invalides {{ preview.summary.INVALID }}</p>
+                  <div class="summary-card">
+                    <strong>{{ preview.fileName }} - {{ preview.status }}</strong>
+                    <span>Total {{ preview.summary.total }} - nouveaux {{ preview.summary.NEW }} - MAJ {{ preview.summary.UPDATE }} - inchangés {{ preview.summary.UNCHANGED }} - désactivés {{ preview.summary.DEACTIVATE }} - invalides {{ preview.summary.INVALID }}</span>
+                  </div>
+
+                  <div class="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Action</th>
+                          <th>Matricule</th>
+                          <th>Employé</th>
+                          <th>Poste</th>
+                          <th>Service</th>
+                          <th>Erreurs</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (row of preview.rows; track row.id) {
+                          <tr>
+                            <td><span class="badge" [class.error-badge]="row.action === 'INVALID'">{{ row.action }}</span></td>
+                            <td>{{ row.matricule || '-' }}</td>
+                            <td>{{ row.fullName || '-' }}</td>
+                            <td>{{ row.jobTitle || '-' }}</td>
+                            <td>{{ row.department || '-' }}</td>
+                            <td>{{ row.errors.length ? row.errors.join(', ') : '-' }}</td>
+                          </tr>
+                        } @empty {
+                          <tr><td colspan="6">Aucune ligne détectée dans le fichier.</td></tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
                 }
               </section>
             }

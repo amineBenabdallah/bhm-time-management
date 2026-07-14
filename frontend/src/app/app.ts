@@ -660,6 +660,10 @@ export class App implements OnInit {
     this.employeeImport.set(null);
     this.employeeError.set('');
     this.employeeSuccess.set('');
+
+    if (this.employeeFile()) {
+      this.previewEmployeeImport();
+    }
   }
 
   loadEmployees() {
@@ -683,6 +687,7 @@ export class App implements OnInit {
     this.employeesService.previewImport(this.employeeImportPeriod(), file).subscribe({
       next: (employeeImport) => {
         this.employeeImport.set(employeeImport);
+        this.employeeSuccess.set('Fichier analysé. Vérifier les lignes avant confirmation.');
         this.employeeImportLoading.set(false);
       },
       error: () => {
