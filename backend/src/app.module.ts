@@ -4,6 +4,7 @@ import { AuthModule } from './auth/auth.module';
 import { DocumentsModule } from './documents/documents.module';
 import { EmployeesModule } from './employees/employees.module';
 import { ScanModule } from './scan/scan.module';
+import { TimeClockModule } from './time-clock/time-clock.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -17,6 +18,7 @@ import { AppService } from './app.service';
     DocumentsModule,
     EmployeesModule,
     ScanModule,
+    TimeClockModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -9,6 +9,8 @@ import { Employee, EmployeeImport } from './core/employees/employees.models';
 import { EmployeesService } from './core/employees/employees.service';
 import { ScanSession } from './core/scan/scan.models';
 import { ScanService } from './core/scan/scan.service';
+import { TimeClockImport } from './core/time-clock/time-clock.models';
+import { TimeClockService } from './core/time-clock/time-clock.service';
 
 @Component({
   selector: 'app-root',
@@ -27,10 +29,13 @@ export class App implements OnInit {
   protected readonly documentSuccess = signal('');
   protected readonly scanError = signal('');
   protected readonly scanSuccess = signal('');
+  protected readonly timeClockError = signal('');
+  protected readonly timeClockSuccess = signal('');
   protected readonly loading = signal(false);
   protected readonly employeeImportLoading = signal(false);
   protected readonly documentLoading = signal(false);
   protected readonly scanLoading = signal(false);
+  protected readonly timeClockLoading = signal(false);
   protected readonly user = signal<AuthUser | null>(null);
   protected readonly documents = signal<DocumentFile[]>([]);
   protected readonly employees = signal<Employee[]>([]);
@@ -41,7 +46,11 @@ export class App implements OnInit {
   protected readonly mobileScanSession = signal<ScanSession | null>(null);
   protected readonly mobileScanToken = signal<string | null>(null);
   protected readonly scanPhotos = signal<{ file: File; previewUrl: string }[]>([]);
+  protected readonly timeClockFile = signal<File | null>(null);
+  protected readonly timeClockImport = signal<TimeClockImport | null>(null);
+  protected readonly timeClockImports = signal<TimeClockImport[]>([]);
   protected readonly scanPeriod = signal(this.currentPeriod());
+  protected readonly timeClockPeriod = signal(this.currentPeriod());
   protected readonly employeeImportPeriod = signal(this.currentPeriod());
   protected readonly documentPeriod = signal(this.currentPeriod());
   protected readonly documentType = signal<DocumentType>('TIME_SHEET_SCAN');
@@ -58,6 +67,7 @@ export class App implements OnInit {
     private readonly documentsService: DocumentsService,
     private readonly employeesService: EmployeesService,
     private readonly scanService: ScanService,
+    private readonly timeClockService: TimeClockService,
   ) {}
 
   ngOnInit() {
@@ -77,6 +87,7 @@ export class App implements OnInit {
         this.user.set(user);
         this.loadEmployees();
         this.loadDocuments();
+        this.loadTimeClockImports();
       },
       error: () => this.authService.clearToken(),
     });
@@ -93,6 +104,7 @@ export class App implements OnInit {
         this.loading.set(false);
         this.loadEmployees();
         this.loadDocuments();
+        this.loadTimeClockImports();
       },
       error: () => {
         this.error.set('Email ou mot de passe incorrect.');
@@ -108,6 +120,47 @@ export class App implements OnInit {
     this.employees.set([]);
     this.employeeImport.set(null);
     this.scanSession.set(null);
+    this.timeClockImport.set(null);
+    this.timeClockImports.set([]);
+  }
+
+  onTimeClockFileSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    this.timeClockFile.set(input.files?.[0] ?? null);
+    this.timeClockError.set('');
+    this.timeClockSuccess.set('');
+  }
+
+  loadTimeClockImports() {
+    this.timeClockService.listImports(this.timeClockPeriod()).subscribe({
+      next: (imports) => this.timeClockImports.set(imports),
+      error: () => this.timeClockError.set('Impossible de charger les imports pointeuse.'),
+    });
+  }
+
+  importTimeClockReport() {
+    const file = this.timeClockFile();
+    if (!file) {
+      this.timeClockError.set('Choisir un fichier pointeuse avant de continuer.');
+      return;
+    }
+
+    this.timeClockLoading.set(true);
+    this.timeClockError.set('');
+    this.timeClockSuccess.set('');
+
+    this.timeClockService.importReport(this.timeClockPeriod(), file).subscribe({
+      next: (timeClockImport) => {
+        this.timeClockImport.set(timeClockImport);
+        this.timeClockSuccess.set('Rapport pointeuse importé avec succès.');
+        this.timeClockLoading.set(false);
+        this.loadTimeClockImports();
+      },
+      error: () => {
+        this.timeClockError.set('Import pointeuse impossible. Vérifier le format du fichier.');
+        this.timeClockLoading.set(false);
+      },
+    });
   }
 
   createScanSession() {

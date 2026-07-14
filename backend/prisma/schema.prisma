@@ -50,6 +50,11 @@ enum ScanSessionStatus {
   EXPIRED
 }
 
+enum TimeClockImportStatus {
+  IMPORTED
+  HAS_ERRORS
+}
+
 model User {
   id                       String           @id @default(uuid())
   email                    String           @unique
@@ -64,6 +69,7 @@ model User {
   confirmedEmployeeImports EmployeeImport[] @relation("ConfirmedEmployeeImports")
   uploadedDocuments        DocumentFile[]   @relation("UploadedDocuments")
   scanSessions             ScanSession[]    @relation("CreatedScanSessions")
+  timeClockImports         TimeClockImport[] @relation("CreatedTimeClockImports")
 
   @@index([role])
   @@index([isActive])
@@ -84,6 +90,7 @@ model DocumentFile {
   uploadedAt      DateTime        @default(now())
   uploadedBy      User            @relation("UploadedDocuments", fields: [uploadedById], references: [id])
   scanPhotos      ScanPhoto[]
+  timeClockImports TimeClockImport[]
 
   @@index([type])
   @@index([period])
@@ -123,6 +130,25 @@ model ScanPhoto {
   @@index([orderIndex])
 }
 
+model TimeClockImport {
+  id             String                @id @default(uuid())
+  period         String
+  fileName       String
+  status         TimeClockImportStatus
+  summary        Json
+  documentFileId String
+  createdById    String
+  createdAt      DateTime              @default(now())
+  documentFile   DocumentFile          @relation(fields: [documentFileId], references: [id])
+  createdBy      User                  @relation("CreatedTimeClockImports", fields: [createdById], references: [id])
+  rows           TimeClockEntry[]
+
+  @@index([period])
+  @@index([status])
+  @@index([documentFileId])
+  @@index([createdById])
+}
+
 model Employee {
   id             String              @id @default(uuid())
   matricule      String              @unique
@@ -136,10 +162,33 @@ model Employee {
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
   importRows     EmployeeImportRow[]
+  timeClockRows  TimeClockEntry[]
 
   @@index([fullName])
   @@index([isActive])
   @@index([department])
+}
+
+model TimeClockEntry {
+  id            String          @id @default(uuid())
+  importId      String
+  employeeId    String?
+  matricule     String?
+  fullName      String?
+  workDate      DateTime?
+  checkIn       String?
+  checkOut      String?
+  workedMinutes Int?
+  errors        Json
+  rawData       Json
+  createdAt     DateTime        @default(now())
+  import        TimeClockImport @relation(fields: [importId], references: [id], onDelete: Cascade)
+  employee      Employee?       @relation(fields: [employeeId], references: [id])
+
+  @@index([importId])
+  @@index([employeeId])
+  @@index([matricule])
+  @@index([workDate])
 }
 
 model EmployeeImport {

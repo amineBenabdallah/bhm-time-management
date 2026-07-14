@@ -184,4 +184,56 @@ describe('AppController (e2e)', () => {
         expect(body.photos[0].documentFile.type).toBe('TIME_SHEET_SCAN');
       });
   });
+
+  it('/time-clock-imports imports a pointeuse report', async () => {
+    const loginResponse = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({
+        email: 'amine.benabdallah017@gmail.com',
+        password: 'Admin@123456',
+      })
+      .expect(201);
+    const token = loginResponse.body.accessToken as string;
+    const suffix = Date.now();
+    const employeeCsv = [
+      'matricule;nom;prenom;poste;service',
+      `PNT-${suffix};Benali;Amine;RH;Administration`,
+    ].join('\n');
+
+    const employeeImportResponse = await request(app.getHttpServer())
+      .post('/employees/imports')
+      .set('Authorization', `Bearer ${token}`)
+      .field('period', '2026-07')
+      .attach('file', Buffer.from(employeeCsv), {
+        filename: 'employees-pointeuse.csv',
+        contentType: 'text/csv',
+      })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post(`/employees/imports/${employeeImportResponse.body.id}/confirm`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201);
+
+    const pointeuseCsv = [
+      'matricule;employe;date;entree;sortie',
+      `PNT-${suffix};Amine Benali;13/07/2026;08:00;17:00`,
+    ].join('\n');
+
+    const importResponse = await request(app.getHttpServer())
+      .post('/time-clock-imports')
+      .set('Authorization', `Bearer ${token}`)
+      .field('period', '2026-07')
+      .attach('file', Buffer.from(pointeuseCsv), {
+        filename: 'pointeuse.csv',
+        contentType: 'text/csv',
+      })
+      .expect(201);
+
+    expect(importResponse.body.status).toBe('IMPORTED');
+    expect(importResponse.body.summary.total).toBe(1);
+    expect(importResponse.body.summary.matchedEmployees).toBe(1);
+    expect(importResponse.body.documentFile.type).toBe('POINTEUSE_REPORT');
+    expect(importResponse.body.rows[0].workedMinutes).toBe(540);
+  });
 });
