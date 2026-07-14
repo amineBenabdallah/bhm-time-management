@@ -75,11 +75,17 @@ export class ScanService {
       throw new BadRequestException('Session de scan déjà terminée.');
     }
 
+    const storedFiles = await Promise.all(
+      files.map(async (file) => ({
+        file,
+        stored: await this.storage.save(file, session.period),
+      })),
+    );
+
     const result = await this.prisma.$transaction(async (tx) => {
       let orderIndex = session.photos.length;
 
-      for (const file of files) {
-        const stored = await this.storage.save(file, session.period);
+      for (const { file, stored } of storedFiles) {
         const document = await tx.documentFile.create({
           data: {
             type: DocumentType.TIME_SHEET_SCAN,

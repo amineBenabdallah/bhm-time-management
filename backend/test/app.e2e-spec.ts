@@ -3,6 +3,9 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
+import { GoogleDocumentAiService } from './../src/ocr/google-document-ai.service';
+
+jest.setTimeout(30000);
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
@@ -10,7 +13,21 @@ describe('AppController (e2e)', () => {
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(GoogleDocumentAiService)
+      .useValue({
+        isConfigured: () => true,
+        processDocument: async () => ({
+          processorName:
+            'projects/test-project/locations/eu/processors/test-processor',
+          text: 'PNT-OCR-TEST 13/07/2026 08:00 17:00',
+          document: {
+            text: 'PNT-OCR-TEST 13/07/2026 08:00 17:00',
+            pages: [{}],
+          },
+        }),
+      })
+      .compile();
 
     app = moduleFixture.createNestApplication();
     app.useGlobalPipes(
@@ -235,5 +252,61 @@ describe('AppController (e2e)', () => {
     expect(importResponse.body.summary.matchedEmployees).toBe(1);
     expect(importResponse.body.documentFile.type).toBe('POINTEUSE_REPORT');
     expect(importResponse.body.rows[0].workedMinutes).toBe(540);
+  });
+
+  it('/ocr-jobs processes a scanned time sheet document', async () => {
+    const loginResponse = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({
+        email: 'amine.benabdallah017@gmail.com',
+        password: 'Admin@123456',
+      })
+      .expect(201);
+    const token = loginResponse.body.accessToken as string;
+    const suffix = Date.now();
+    const matricule = `PNT-OCR-${suffix}`;
+    const employeeCsv = [
+      'matricule;nom;prenom;poste;service',
+      `${matricule};Benali;Nadia;RH;Administration`,
+    ].join('\n');
+
+    const employeeImportResponse = await request(app.getHttpServer())
+      .post('/employees/imports')
+      .set('Authorization', `Bearer ${token}`)
+      .field('period', '2026-07')
+      .attach('file', Buffer.from(employeeCsv), {
+        filename: 'employees-ocr.csv',
+        contentType: 'text/csv',
+      })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post(`/employees/imports/${employeeImportResponse.body.id}/confirm`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201);
+
+    const uploadResponse = await request(app.getHttpServer())
+      .post('/documents')
+      .set('Authorization', `Bearer ${token}`)
+      .field('period', '2026-07')
+      .field('type', 'TIME_SHEET_SCAN')
+      .attach('file', Buffer.from('fake-jpeg-content'), {
+        filename: 'feuille-horaire.jpg',
+        contentType: 'image/jpeg',
+      })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post('/ocr-jobs')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ documentFileId: uploadResponse.body.id })
+      .expect(201)
+      .expect(({ body }) => {
+        expect(body.status).toBe('COMPLETED');
+        expect(body.rawText).toContain('PNT-OCR-TEST');
+        expect(body.summary.candidateRows).toBe(1);
+        expect(body.rows).toHaveLength(1);
+        expect(body.rows[0].workedMinutes).toBe(540);
+      });
   });
 });

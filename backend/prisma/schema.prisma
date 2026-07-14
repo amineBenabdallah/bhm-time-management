@@ -55,6 +55,13 @@ enum TimeClockImportStatus {
   HAS_ERRORS
 }
 
+enum OcrJobStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
 model User {
   id                       String           @id @default(uuid())
   email                    String           @unique
@@ -70,6 +77,7 @@ model User {
   uploadedDocuments        DocumentFile[]   @relation("UploadedDocuments")
   scanSessions             ScanSession[]    @relation("CreatedScanSessions")
   timeClockImports         TimeClockImport[] @relation("CreatedTimeClockImports")
+  createdOcrJobs           OcrJob[]         @relation("CreatedOcrJobs")
 
   @@index([role])
   @@index([isActive])
@@ -91,6 +99,7 @@ model DocumentFile {
   uploadedBy      User            @relation("UploadedDocuments", fields: [uploadedById], references: [id])
   scanPhotos      ScanPhoto[]
   timeClockImports TimeClockImport[]
+  ocrJobs         OcrJob[]
 
   @@index([type])
   @@index([period])
@@ -163,6 +172,7 @@ model Employee {
   updatedAt      DateTime            @updatedAt
   importRows     EmployeeImportRow[]
   timeClockRows  TimeClockEntry[]
+  ocrRows        OcrExtractionRow[]
 
   @@index([fullName])
   @@index([isActive])
@@ -232,4 +242,48 @@ model EmployeeImportRow {
   @@index([employeeId])
   @@index([action])
   @@index([matricule])
+}
+
+model OcrJob {
+  id             String             @id @default(uuid())
+  documentFileId String
+  createdById    String
+  status         OcrJobStatus       @default(PENDING)
+  processorName  String?
+  rawText        String?
+  rawResponse    Json?
+  summary        Json?
+  errorMessage   String?
+  createdAt      DateTime           @default(now())
+  startedAt      DateTime?
+  completedAt    DateTime?
+  documentFile   DocumentFile       @relation(fields: [documentFileId], references: [id])
+  createdBy      User               @relation("CreatedOcrJobs", fields: [createdById], references: [id])
+  rows           OcrExtractionRow[]
+
+  @@index([documentFileId])
+  @@index([createdById])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model OcrExtractionRow {
+  id             String    @id @default(uuid())
+  jobId          String
+  employeeId     String?
+  matricule      String?
+  employeeName   String?
+  workDate       DateTime?
+  workedMinutes  Int?
+  confidence     Float?
+  rawText        String?
+  rawData        Json
+  createdAt      DateTime  @default(now())
+  job            OcrJob    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  employee       Employee? @relation(fields: [employeeId], references: [id])
+
+  @@index([jobId])
+  @@index([employeeId])
+  @@index([matricule])
+  @@index([workDate])
 }

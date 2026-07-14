@@ -221,6 +221,95 @@
           <div class="mt-5 rounded-xl border border-slate-200 p-4">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
               <div>
+                <p class="font-medium">Extraction OCR Document AI</p>
+                <p class="text-sm text-slate-500">Lancer l'extraction sur une feuille horaire scannée de la période.</p>
+              </div>
+              <button class="text-sm font-medium text-cyan-700" type="button" (click)="loadOcrJobs()">Actualiser</button>
+            </div>
+
+            @if (ocrError()) {
+              <p class="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ ocrError() }}</p>
+            }
+
+            @if (ocrSuccess()) {
+              <p class="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{{ ocrSuccess() }}</p>
+            }
+
+            <div class="grid gap-3 md:grid-cols-[1fr_0.9fr]">
+              <div class="max-h-56 overflow-auto rounded-lg border border-slate-200">
+                <table class="w-full text-left text-sm">
+                  <thead class="bg-slate-50 text-slate-500">
+                    <tr>
+                      <th class="px-3 py-2">Feuille scannée</th>
+                      <th class="px-3 py-2">Stockage</th>
+                      <th class="px-3 py-2">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (doc of timeSheetDocuments(); track doc.id) {
+                      <tr class="border-t border-slate-100">
+                        <td class="px-3 py-2">{{ doc.originalName }}</td>
+                        <td class="px-3 py-2">{{ doc.storageProvider }}</td>
+                        <td class="px-3 py-2">
+                          <button
+                            class="text-sm font-medium text-cyan-700 disabled:text-slate-400"
+                            type="button"
+                            [disabled]="ocrLoading()"
+                            (click)="runOcr(doc)"
+                          >
+                            {{ ocrLoading() ? 'OCR...' : 'Lancer OCR' }}
+                          </button>
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td class="px-3 py-6 text-center text-slate-500" colspan="3">
+                          Aucune feuille horaire scannée pour cette période.
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="rounded-lg bg-slate-50 p-4">
+                <p class="font-medium">Dernier traitement</p>
+                @if (latestOcrJob()) {
+                  <p class="mt-2 text-sm text-slate-600">{{ latestOcrJob()?.documentFile?.originalName }}</p>
+                  <p class="mt-1 text-sm">
+                    Statut:
+                    <span class="font-medium" [class.text-emerald-700]="latestOcrJob()?.status === 'COMPLETED'" [class.text-red-700]="latestOcrJob()?.status === 'FAILED'">
+                      {{ latestOcrJob()?.status }}
+                    </span>
+                  </p>
+                  @if (latestOcrJob()?.summary) {
+                    <div class="mt-3 grid grid-cols-2 gap-2 text-center text-xs">
+                      <div class="rounded-lg bg-white p-2"><b>{{ latestOcrJob()?.summary?.candidateRows }}</b><br />Lignes</div>
+                      <div class="rounded-lg bg-white p-2"><b>{{ latestOcrJob()?.summary?.matchedEmployees }}</b><br />Liés</div>
+                    </div>
+                  }
+                } @else {
+                  <p class="mt-2 text-sm text-slate-500">Aucun traitement lancé dans cette session.</p>
+                }
+
+                @if (ocrJobs().length > 0) {
+                  <p class="mt-4 text-xs font-medium uppercase tracking-wide text-slate-400">Historique période</p>
+                  <div class="mt-2 space-y-2">
+                    @for (job of ocrJobs().slice(0, 3); track job.id) {
+                      <div class="flex items-center justify-between gap-3 text-sm">
+                        <span class="truncate">{{ job.documentFile.originalName }}</span>
+                        <span class="font-medium">{{ job.status }}</span>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-5 rounded-xl border border-slate-200 p-4">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div>
                 <p class="font-medium">Import du rapport pointeuse</p>
                 <p class="text-sm text-slate-500">Importer le fichier de présence administratif pour la période.</p>
               </div>

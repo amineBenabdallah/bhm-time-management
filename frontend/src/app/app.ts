@@ -7,6 +7,8 @@ import { DocumentFile, DocumentType } from './core/documents/documents.models';
 import { DocumentsService } from './core/documents/documents.service';
 import { Employee, EmployeeImport } from './core/employees/employees.models';
 import { EmployeesService } from './core/employees/employees.service';
+import { OcrJob } from './core/ocr/ocr.models';
+import { OcrService } from './core/ocr/ocr.service';
 import { ScanSession } from './core/scan/scan.models';
 import { ScanService } from './core/scan/scan.service';
 import { TimeClockImport } from './core/time-clock/time-clock.models';
@@ -31,11 +33,14 @@ export class App implements OnInit {
   protected readonly scanSuccess = signal('');
   protected readonly timeClockError = signal('');
   protected readonly timeClockSuccess = signal('');
+  protected readonly ocrError = signal('');
+  protected readonly ocrSuccess = signal('');
   protected readonly loading = signal(false);
   protected readonly employeeImportLoading = signal(false);
   protected readonly documentLoading = signal(false);
   protected readonly scanLoading = signal(false);
   protected readonly timeClockLoading = signal(false);
+  protected readonly ocrLoading = signal(false);
   protected readonly user = signal<AuthUser | null>(null);
   protected readonly documents = signal<DocumentFile[]>([]);
   protected readonly employees = signal<Employee[]>([]);
@@ -49,6 +54,8 @@ export class App implements OnInit {
   protected readonly timeClockFile = signal<File | null>(null);
   protected readonly timeClockImport = signal<TimeClockImport | null>(null);
   protected readonly timeClockImports = signal<TimeClockImport[]>([]);
+  protected readonly ocrJobs = signal<OcrJob[]>([]);
+  protected readonly latestOcrJob = signal<OcrJob | null>(null);
   protected readonly scanPeriod = signal(this.currentPeriod());
   protected readonly timeClockPeriod = signal(this.currentPeriod());
   protected readonly employeeImportPeriod = signal(this.currentPeriod());
@@ -66,6 +73,7 @@ export class App implements OnInit {
     private readonly authService: AuthService,
     private readonly documentsService: DocumentsService,
     private readonly employeesService: EmployeesService,
+    private readonly ocrService: OcrService,
     private readonly scanService: ScanService,
     private readonly timeClockService: TimeClockService,
   ) {}
@@ -122,6 +130,38 @@ export class App implements OnInit {
     this.scanSession.set(null);
     this.timeClockImport.set(null);
     this.timeClockImports.set([]);
+    this.ocrJobs.set([]);
+    this.latestOcrJob.set(null);
+  }
+
+  loadOcrJobs() {
+    this.ocrService.listJobs({ period: this.documentPeriod() }).subscribe({
+      next: (jobs) => this.ocrJobs.set(jobs),
+      error: () => this.ocrError.set('Impossible de charger les traitements OCR.'),
+    });
+  }
+
+  runOcr(documentFile: DocumentFile) {
+    this.ocrLoading.set(true);
+    this.ocrError.set('');
+    this.ocrSuccess.set('');
+
+    this.ocrService.createJob(documentFile.id).subscribe({
+      next: (job) => {
+        this.latestOcrJob.set(job);
+        this.ocrLoading.set(false);
+        this.loadOcrJobs();
+        if (job.status === 'COMPLETED') {
+          this.ocrSuccess.set('Extraction OCR terminée. Les données sont prêtes pour validation.');
+          return;
+        }
+        this.ocrError.set(job.errorMessage || 'Extraction OCR non terminée.');
+      },
+      error: () => {
+        this.ocrError.set('Extraction OCR impossible pour ce document.');
+        this.ocrLoading.set(false);
+      },
+    });
   }
 
   onTimeClockFileSelected(event: Event) {
@@ -252,7 +292,10 @@ export class App implements OnInit {
 
   loadDocuments() {
     this.documentsService.listDocuments({ period: this.documentPeriod() }).subscribe({
-      next: (documents) => this.documents.set(documents),
+      next: (documents) => {
+        this.documents.set(documents);
+        this.loadOcrJobs();
+      },
       error: () => this.documentError.set('Impossible de charger les documents.'),
     });
   }
@@ -296,6 +339,10 @@ export class App implements OnInit {
       },
       error: () => this.documentError.set('Téléchargement impossible.'),
     });
+  }
+
+  timeSheetDocuments() {
+    return this.documents().filter((documentFile) => documentFile.type === 'TIME_SHEET_SCAN');
   }
 
   onEmployeeFileSelected(event: Event) {

@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module';
 import { DocumentsModule } from './documents/documents.module';
 import { EmployeesModule } from './employees/employees.module';
+import { OcrModule } from './ocr/ocr.module';
 import { ScanModule } from './scan/scan.module';
 import { TimeClockModule } from './time-clock/time-clock.module';
 import { AppController } from './app.controller';
@@ -17,6 +18,7 @@ import { AppService } from './app.service';
     AuthModule,
     DocumentsModule,
     EmployeesModule,
+    OcrModule,
     ScanModule,
     TimeClockModule,
   ],
