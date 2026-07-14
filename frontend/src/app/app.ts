@@ -13,6 +13,8 @@ import { ScanSession } from './core/scan/scan.models';
 import { ScanService } from './core/scan/scan.service';
 import { TimeClockImport } from './core/time-clock/time-clock.models';
 import { TimeClockService } from './core/time-clock/time-clock.service';
+import { ValidatedTimeEntry } from './core/validations/validations.models';
+import { ValidationsService } from './core/validations/validations.service';
 
 @Component({
   selector: 'app-root',
@@ -35,12 +37,15 @@ export class App implements OnInit {
   protected readonly timeClockSuccess = signal('');
   protected readonly ocrError = signal('');
   protected readonly ocrSuccess = signal('');
+  protected readonly validationError = signal('');
+  protected readonly validationSuccess = signal('');
   protected readonly loading = signal(false);
   protected readonly employeeImportLoading = signal(false);
   protected readonly documentLoading = signal(false);
   protected readonly scanLoading = signal(false);
   protected readonly timeClockLoading = signal(false);
   protected readonly ocrLoading = signal(false);
+  protected readonly validationLoading = signal(false);
   protected readonly user = signal<AuthUser | null>(null);
   protected readonly documents = signal<DocumentFile[]>([]);
   protected readonly employees = signal<Employee[]>([]);
@@ -56,6 +61,7 @@ export class App implements OnInit {
   protected readonly timeClockImports = signal<TimeClockImport[]>([]);
   protected readonly ocrJobs = signal<OcrJob[]>([]);
   protected readonly latestOcrJob = signal<OcrJob | null>(null);
+  protected readonly validationEntries = signal<ValidatedTimeEntry[]>([]);
   protected readonly scanPeriod = signal(this.currentPeriod());
   protected readonly timeClockPeriod = signal(this.currentPeriod());
   protected readonly employeeImportPeriod = signal(this.currentPeriod());
@@ -76,6 +82,7 @@ export class App implements OnInit {
     private readonly ocrService: OcrService,
     private readonly scanService: ScanService,
     private readonly timeClockService: TimeClockService,
+    private readonly validationsService: ValidationsService,
   ) {}
 
   ngOnInit() {
@@ -132,6 +139,7 @@ export class App implements OnInit {
     this.timeClockImports.set([]);
     this.ocrJobs.set([]);
     this.latestOcrJob.set(null);
+    this.validationEntries.set([]);
   }
 
   loadOcrJobs() {
@@ -160,6 +168,97 @@ export class App implements OnInit {
       error: () => {
         this.ocrError.set('Extraction OCR impossible pour ce document.');
         this.ocrLoading.set(false);
+      },
+    });
+  }
+
+  loadValidationEntries() {
+    this.validationsService.listEntries(this.documentPeriod()).subscribe({
+      next: (entries) => this.validationEntries.set(entries),
+      error: () => this.validationError.set('Impossible de charger les lignes à valider.'),
+    });
+  }
+
+  prepareValidationFromOcr(job: OcrJob) {
+    if (job.status !== 'COMPLETED') {
+      this.validationError.set('Seuls les traitements OCR terminés peuvent être préparés.');
+      return;
+    }
+
+    this.validationLoading.set(true);
+    this.validationError.set('');
+    this.validationSuccess.set('');
+
+    this.validationsService.createFromOcr(job.id).subscribe({
+      next: (result) => {
+        this.validationEntries.set(result.entries);
+        this.validationSuccess.set(`${result.created} ligne(s) préparée(s) pour validation.`);
+        this.validationLoading.set(false);
+      },
+      error: () => {
+        this.validationError.set('Préparation des lignes OCR impossible.');
+        this.validationLoading.set(false);
+      },
+    });
+  }
+
+  saveValidationEntry(entry: ValidatedTimeEntry) {
+    this.validationLoading.set(true);
+    this.validationError.set('');
+    this.validationSuccess.set('');
+
+    this.validationsService.updateEntry(entry.id, {
+      matricule: entry.matricule ?? '',
+      employeeName: entry.employeeName ?? '',
+      workDate: this.dateInputValue(entry.workDate),
+      workedMinutes: entry.workedMinutes ?? 0,
+      isAbsence: entry.isAbsence,
+      notes: entry.notes ?? '',
+    }).subscribe({
+      next: (updated) => {
+        this.replaceValidationEntry(updated);
+        this.validationSuccess.set('Ligne corrigée.');
+        this.validationLoading.set(false);
+      },
+      error: () => {
+        this.validationError.set('Correction impossible.');
+        this.validationLoading.set(false);
+      },
+    });
+  }
+
+  validateEntry(entry: ValidatedTimeEntry) {
+    this.validationLoading.set(true);
+    this.validationError.set('');
+    this.validationSuccess.set('');
+
+    this.validationsService.validateEntry(entry.id).subscribe({
+      next: (validated) => {
+        this.replaceValidationEntry(validated);
+        this.validationSuccess.set('Ligne validée.');
+        this.validationLoading.set(false);
+      },
+      error: () => {
+        this.validationError.set('Corriger les erreurs avant validation.');
+        this.validationLoading.set(false);
+      },
+    });
+  }
+
+  validateCurrentPeriod() {
+    this.validationLoading.set(true);
+    this.validationError.set('');
+    this.validationSuccess.set('');
+
+    this.validationsService.validatePeriod(this.documentPeriod()).subscribe({
+      next: (entries) => {
+        this.validationEntries.set(entries);
+        this.validationSuccess.set('Toutes les lignes de la période sont validées.');
+        this.validationLoading.set(false);
+      },
+      error: () => {
+        this.validationError.set('Validation globale impossible: il reste des erreurs.');
+        this.validationLoading.set(false);
       },
     });
   }
@@ -295,6 +394,7 @@ export class App implements OnInit {
       next: (documents) => {
         this.documents.set(documents);
         this.loadOcrJobs();
+        this.loadValidationEntries();
       },
       error: () => this.documentError.set('Impossible de charger les documents.'),
     });
@@ -343,6 +443,28 @@ export class App implements OnInit {
 
   timeSheetDocuments() {
     return this.documents().filter((documentFile) => documentFile.type === 'TIME_SHEET_SCAN');
+  }
+
+  dateInputValue(value: string | null) {
+    return value ? value.slice(0, 10) : '';
+  }
+
+  validationErrorLabel(code: string) {
+    const labels: Record<string, string> = {
+      EMPLOYEE_NOT_FOUND: 'Employé introuvable',
+      WORK_DATE_REQUIRED: 'Date manquante',
+      WORKED_MINUTES_REQUIRED: 'Durée manquante',
+    };
+
+    return labels[code] ?? code;
+  }
+
+  private replaceValidationEntry(entry: ValidatedTimeEntry) {
+    this.validationEntries.set(
+      this.validationEntries().map((current) =>
+        current.id === entry.id ? entry : current,
+      ),
+    );
   }
 
   onEmployeeFileSelected(event: Event) {

@@ -6,6 +6,7 @@ import { EmployeesModule } from './employees/employees.module';
 import { OcrModule } from './ocr/ocr.module';
 import { ScanModule } from './scan/scan.module';
 import { TimeClockModule } from './time-clock/time-clock.module';
+import { ValidationsModule } from './validations/validations.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -21,6 +22,7 @@ import { AppService } from './app.service';
     OcrModule,
     ScanModule,
     TimeClockModule,
+    ValidationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

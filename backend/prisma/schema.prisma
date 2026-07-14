@@ -62,6 +62,12 @@ enum OcrJobStatus {
   FAILED
 }
 
+enum ValidationStatus {
+  DRAFT
+  VALIDATED
+  BLOCKED
+}
+
 model User {
   id                       String           @id @default(uuid())
   email                    String           @unique
@@ -78,6 +84,7 @@ model User {
   scanSessions             ScanSession[]    @relation("CreatedScanSessions")
   timeClockImports         TimeClockImport[] @relation("CreatedTimeClockImports")
   createdOcrJobs           OcrJob[]         @relation("CreatedOcrJobs")
+  validatedTimeEntries     ValidatedTimeEntry[] @relation("ValidatedTimeEntries")
 
   @@index([role])
   @@index([isActive])
@@ -173,6 +180,7 @@ model Employee {
   importRows     EmployeeImportRow[]
   timeClockRows  TimeClockEntry[]
   ocrRows        OcrExtractionRow[]
+  validatedTimeEntries ValidatedTimeEntry[]
 
   @@index([fullName])
   @@index([isActive])
@@ -281,9 +289,39 @@ model OcrExtractionRow {
   createdAt      DateTime  @default(now())
   job            OcrJob    @relation(fields: [jobId], references: [id], onDelete: Cascade)
   employee       Employee? @relation(fields: [employeeId], references: [id])
+  validatedEntry ValidatedTimeEntry?
 
   @@index([jobId])
   @@index([employeeId])
   @@index([matricule])
   @@index([workDate])
+}
+
+model ValidatedTimeEntry {
+  id             String           @id @default(uuid())
+  period         String
+  sourceOcrRowId String?          @unique
+  employeeId     String?
+  matricule      String?
+  employeeName   String?
+  workDate       DateTime?
+  workedMinutes  Int?
+  isAbsence      Boolean          @default(false)
+  status         ValidationStatus @default(DRAFT)
+  errors         Json
+  notes          String?
+  validatedById  String?
+  validatedAt    DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  sourceOcrRow   OcrExtractionRow? @relation(fields: [sourceOcrRowId], references: [id], onDelete: SetNull)
+  employee       Employee?        @relation(fields: [employeeId], references: [id])
+  validatedBy    User?            @relation("ValidatedTimeEntries", fields: [validatedById], references: [id])
+
+  @@index([period])
+  @@index([status])
+  @@index([employeeId])
+  @@index([matricule])
+  @@index([workDate])
+  @@index([validatedById])
 }

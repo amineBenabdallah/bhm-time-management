@@ -20,9 +20,9 @@ describe('AppController (e2e)', () => {
         processDocument: async () => ({
           processorName:
             'projects/test-project/locations/eu/processors/test-processor',
-          text: 'PNT-OCR-TEST 13/07/2026 08:00 17:00',
+          text: 'PNT-001 13/07/2026 08:00 17:00',
           document: {
-            text: 'PNT-OCR-TEST 13/07/2026 08:00 17:00',
+            text: 'PNT-001 13/07/2026 08:00 17:00',
             pages: [{}],
           },
         }),
@@ -263,8 +263,7 @@ describe('AppController (e2e)', () => {
       })
       .expect(201);
     const token = loginResponse.body.accessToken as string;
-    const suffix = Date.now();
-    const matricule = `PNT-OCR-${suffix}`;
+    const matricule = 'PNT-001';
     const employeeCsv = [
       'matricule;nom;prenom;poste;service',
       `${matricule};Benali;Nadia;RH;Administration`,
@@ -296,17 +295,39 @@ describe('AppController (e2e)', () => {
       })
       .expect(201);
 
-    await request(app.getHttpServer())
+    const ocrResponse = await request(app.getHttpServer())
       .post('/ocr-jobs')
       .set('Authorization', `Bearer ${token}`)
       .send({ documentFileId: uploadResponse.body.id })
       .expect(201)
       .expect(({ body }) => {
         expect(body.status).toBe('COMPLETED');
-        expect(body.rawText).toContain('PNT-OCR-TEST');
+        expect(body.rawText).toContain('PNT-001');
         expect(body.summary.candidateRows).toBe(1);
         expect(body.rows).toHaveLength(1);
         expect(body.rows[0].workedMinutes).toBe(540);
+      });
+
+    const validationResponse = await request(app.getHttpServer())
+      .post('/validations/from-ocr')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ocrJobId: ocrResponse.body.id })
+      .expect(201);
+    const preparedEntry = validationResponse.body.entries.find(
+      (entry: { sourceOcrRow?: { job?: { id: string } } }) =>
+        entry.sourceOcrRow?.job?.id === ocrResponse.body.id,
+    );
+
+    expect(validationResponse.body.created).toBe(1);
+    expect(preparedEntry.status).toBe('DRAFT');
+
+    await request(app.getHttpServer())
+      .post(`/validations/${preparedEntry.id}/validate`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201)
+      .expect(({ body }) => {
+        expect(body.status).toBe('VALIDATED');
+        expect(body.validatedBy.email).toBe('amine.benabdallah017@gmail.com');
       });
   });
 });
