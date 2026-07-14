@@ -161,7 +161,7 @@
               </div>
 
               <div class="intake-grid">
-                <button type="button" class="intake-card" [class.done]="employees().length > 0" (click)="setActiveView('imports')">
+                <button type="button" class="intake-card" [class.done]="employees().length > 0" (click)="setActiveView('employee-import')">
                   <strong>Liste employés</strong>
                   <span>{{ employees().length }} employé(s) actifs ou importés.</span>
                 </button>
@@ -169,7 +169,7 @@
                   <strong>Feuilles horaires</strong>
                   <span>{{ timeSheetDocuments().length }} document(s) scanné(s).</span>
                 </button>
-                <button type="button" class="intake-card" [class.done]="timeClockImports().length > 0" (click)="setActiveView('imports')">
+                <button type="button" class="intake-card" [class.done]="timeClockImports().length > 0" (click)="setActiveView('time-clock-import')">
                   <strong>Rapport pointeuse</strong>
                   <span>{{ timeClockImports().length }} import(s) disponible(s).</span>
                 </button>
@@ -463,53 +463,58 @@
               </div>
             }
 
-            @case ('imports') {
+            @case ('employee-import') {
               <div class="panel-title">
                 <div>
-                  <p class="eyebrow">Imports mensuels</p>
-                  <h2>Employés et pointeuse</h2>
+                  <p class="eyebrow">Import mensuel</p>
+                  <h2>Liste des employés</h2>
                 </div>
               </div>
 
-              <div class="two-cols">
-                <section class="mini-list">
-                  <h3>Liste des employés</h3>
-                  <label><span>Période</span><input type="month" [ngModel]="employeeImportPeriod()" (ngModelChange)="employeeImportPeriod.set($event)" /></label>
-                  <input type="file" accept=".xlsx,.xls,.csv" (change)="onEmployeeFileSelected($event)" />
-                  <div class="actions">
-                    <button class="secondary" type="button" [disabled]="employeeImportLoading()" (click)="previewEmployeeImport()">Prévisualiser</button>
-                    <button class="primary" type="button" [disabled]="employeeImportLoading() || !employeeImport()" (click)="confirmEmployeeImport()">Confirmer</button>
-                  </div>
-                  @if (employeeError()) {
-                    <p class="alert error">{{ employeeError() }}</p>
-                  }
-                  @if (employeeSuccess()) {
-                    <p class="alert success">{{ employeeSuccess() }}</p>
-                  }
-                  @if (employeeImport(); as preview) {
-                    <p class="muted">Total {{ preview.summary.total }} - nouveaux {{ preview.summary.NEW }} - MAJ {{ preview.summary.UPDATE }} - invalides {{ preview.summary.INVALID }}</p>
-                  }
-                </section>
+              <section class="mini-list">
+                <label><span>Période</span><input type="month" [ngModel]="employeeImportPeriod()" (ngModelChange)="employeeImportPeriod.set($event)" /></label>
+                <input type="file" accept=".xlsx,.csv" (change)="onEmployeeFileSelected($event)" />
+                <div class="actions">
+                  <button class="secondary" type="button" [disabled]="employeeImportLoading()" (click)="previewEmployeeImport()">Prévisualiser</button>
+                  <button class="primary" type="button" [disabled]="employeeImportLoading() || !employeeImport()" (click)="confirmEmployeeImport()">Confirmer</button>
+                </div>
+                @if (employeeError()) {
+                  <p class="alert error">{{ employeeError() }}</p>
+                }
+                @if (employeeSuccess()) {
+                  <p class="alert success">{{ employeeSuccess() }}</p>
+                }
+                @if (employeeImport(); as preview) {
+                  <p class="muted">Total {{ preview.summary.total }} - nouveaux {{ preview.summary.NEW }} - MAJ {{ preview.summary.UPDATE }} - invalides {{ preview.summary.INVALID }}</p>
+                }
+              </section>
+            }
 
-                <section class="mini-list">
-                  <h3>Rapport pointeuse</h3>
-                  <label><span>Période</span><input type="month" [ngModel]="timeClockPeriod()" (ngModelChange)="timeClockPeriod.set($event)" /></label>
-                  <input type="file" accept=".xlsx,.xls,.csv" (change)="onTimeClockFileSelected($event)" />
-                  <div class="actions">
-                    <button class="primary" type="button" [disabled]="timeClockLoading()" (click)="importTimeClockReport()">Importer</button>
-                    <button class="secondary" type="button" (click)="loadTimeClockImports()">Actualiser</button>
-                  </div>
-                  @if (timeClockError()) {
-                    <p class="alert error">{{ timeClockError() }}</p>
-                  }
-                  @if (timeClockSuccess()) {
-                    <p class="alert success">{{ timeClockSuccess() }}</p>
-                  }
-                  @if (timeClockImport()) {
-                    <p class="muted">Dernier import: {{ timeClockImport()?.summary?.valid }} valide(s), {{ timeClockImport()?.summary?.invalid }} erreur(s).</p>
-                  }
-                </section>
+            @case ('time-clock-import') {
+              <div class="panel-title">
+                <div>
+                  <p class="eyebrow">Import mensuel</p>
+                  <h2>Rapport pointeuse</h2>
+                </div>
+                <button class="secondary" type="button" (click)="loadTimeClockImports()">Actualiser</button>
               </div>
+
+              <section class="mini-list">
+                <label><span>Période</span><input type="month" [ngModel]="timeClockPeriod()" (ngModelChange)="timeClockPeriod.set($event)" /></label>
+                <input type="file" accept=".xlsx,.csv" (change)="onTimeClockFileSelected($event)" />
+                <div class="actions">
+                  <button class="primary" type="button" [disabled]="timeClockLoading()" (click)="importTimeClockReport()">Importer</button>
+                </div>
+                @if (timeClockError()) {
+                  <p class="alert error">{{ timeClockError() }}</p>
+                }
+                @if (timeClockSuccess()) {
+                  <p class="alert success">{{ timeClockSuccess() }}</p>
+                }
+                @if (timeClockImport()) {
+                  <p class="muted">Dernier import: {{ timeClockImport()?.summary?.valid }} valide(s), {{ timeClockImport()?.summary?.invalid }} erreur(s).</p>
+                }
+              </section>
             }
 
             @case ('documents') {

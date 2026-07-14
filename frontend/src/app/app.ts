@@ -29,7 +29,8 @@ type DashboardView =
   | 'validation'
   | 'calculation'
   | 'export'
-  | 'imports'
+  | 'employee-import'
+  | 'time-clock-import'
   | 'documents'
   | 'audit';
 
@@ -115,7 +116,8 @@ export class App implements OnInit {
     { view: 'validation', label: 'Validation', helper: 'Contrôle RH' },
     { view: 'calculation', label: 'Calcul', helper: 'Rubriques' },
     { view: 'export', label: 'Export ERP', helper: 'Excel final' },
-    { view: 'imports', label: 'Imports', helper: 'Employés et pointeuse' },
+    { view: 'employee-import', label: 'Import employés', helper: 'Liste mensuelle' },
+    { view: 'time-clock-import', label: 'Import pointeuse', helper: 'Rapport mensuel' },
     { view: 'documents', label: 'Documents', helper: 'Archivage' },
     { view: 'audit', label: 'Audit', helper: 'Traçabilité' },
   ];
