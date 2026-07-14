@@ -22,6 +22,17 @@ import { TimeClockService } from './core/time-clock/time-clock.service';
 import { ValidatedTimeEntry } from './core/validations/validations.models';
 import { ValidationsService } from './core/validations/validations.service';
 
+type DashboardView =
+  | 'overview'
+  | 'scan'
+  | 'ocr'
+  | 'validation'
+  | 'calculation'
+  | 'export'
+  | 'imports'
+  | 'documents'
+  | 'audit';
+
 @Component({
   selector: 'app-root',
   imports: [CommonModule, FormsModule],
@@ -30,6 +41,7 @@ import { ValidationsService } from './core/validations/validations.service';
 })
 export class App implements OnInit {
   protected readonly title = signal('BHM Time Management');
+  protected readonly activeView = signal<DashboardView>('overview');
   protected readonly email = signal('amine.benabdallah017@gmail.com');
   protected readonly password = signal('');
   protected readonly error = signal('');
@@ -95,6 +107,17 @@ export class App implements OnInit {
     { value: 'EMPLOYEE_LIST', label: 'Liste employés' },
     { value: 'ERP_EXPORT', label: 'Export ERP' },
     { value: 'OTHER', label: 'Autre document' },
+  ];
+  protected readonly navigationItems: { view: DashboardView; label: string; helper: string }[] = [
+    { view: 'overview', label: 'Vue d’ensemble', helper: 'Flux mensuel' },
+    { view: 'scan', label: 'Scan mobile', helper: 'QR et photos' },
+    { view: 'ocr', label: 'OCR', helper: 'Extraction' },
+    { view: 'validation', label: 'Validation', helper: 'Contrôle RH' },
+    { view: 'calculation', label: 'Calcul', helper: 'Rubriques' },
+    { view: 'export', label: 'Export ERP', helper: 'Excel final' },
+    { view: 'imports', label: 'Imports', helper: 'Employés et pointeuse' },
+    { view: 'documents', label: 'Documents', helper: 'Archivage' },
+    { view: 'audit', label: 'Audit', helper: 'Traçabilité' },
   ];
 
   constructor(
@@ -172,6 +195,55 @@ export class App implements OnInit {
     this.auditLogs.set([]);
     this.rubriques.set([]);
     this.holidays.set([]);
+    this.activeView.set('overview');
+  }
+
+  setActiveView(view: DashboardView) {
+    this.activeView.set(view);
+  }
+
+  completedOcrJobsCount() {
+    return this.ocrJobs().filter((job) => job.status === 'COMPLETED').length;
+  }
+
+  validatedEntriesCount() {
+    return this.validationEntries().filter((entry) => entry.status === 'VALIDATED').length;
+  }
+
+  blockedEntriesCount() {
+    return this.validationEntries().filter((entry) => entry.status === 'BLOCKED').length;
+  }
+
+  workflowProgress() {
+    const steps = [
+      this.employees().length > 0,
+      this.timeSheetDocuments().length > 0 || (this.scanSession()?.photos?.length ?? 0) > 0,
+      this.completedOcrJobsCount() > 0,
+      this.validatedEntriesCount() > 0,
+      Boolean(this.latestCalculationRun()),
+      Boolean(this.latestPayrollExport()),
+    ];
+
+    return Math.round((steps.filter(Boolean).length / steps.length) * 100);
+  }
+
+  viewStatus(view: DashboardView) {
+    switch (view) {
+      case 'scan':
+        return this.timeSheetDocuments().length > 0 || (this.scanSession()?.photos?.length ?? 0) > 0 ? 'done' : 'ready';
+      case 'ocr':
+        return this.completedOcrJobsCount() > 0 ? 'done' : this.ocrJobs().length > 0 ? 'ready' : 'pending';
+      case 'validation':
+        return this.validatedEntriesCount() > 0 ? 'done' : this.validationEntries().length > 0 ? 'ready' : 'pending';
+      case 'calculation':
+        return this.latestCalculationRun() ? 'done' : 'pending';
+      case 'export':
+        return this.latestPayrollExport() ? 'done' : 'pending';
+      case 'imports':
+        return this.employees().length > 0 && this.timeClockImports().length > 0 ? 'done' : 'ready';
+      default:
+        return 'ready';
+    }
   }
 
   loadOcrJobs() {

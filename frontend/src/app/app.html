@@ -1,977 +1,671 @@
-<main class="min-h-screen bg-slate-950 text-slate-100">
-  @if (mobileScanToken()) {
-    <section class="mx-auto flex min-h-screen w-full max-w-xl items-center px-5 py-8">
-      <div class="w-full rounded-2xl bg-white p-5 text-slate-950 shadow-2xl shadow-cyan-950/40">
-        <div class="mb-5">
-          <p class="text-sm font-medium text-cyan-700">Scan mobile BHM</p>
-          <h1 class="mt-1 text-2xl font-semibold">Ajouter les feuilles horaires</h1>
-          <p class="mt-2 text-sm text-slate-500">
-            Session {{ mobileScanSession()?.period || '-' }} - {{ mobileScanSession()?.status || 'chargement' }}
-          </p>
+@if (mobileScanToken()) {
+  <main class="mobile-shell">
+    <section class="mobile-card">
+      <p class="eyebrow">Scan mobile BHM</p>
+      <h1>Ajouter les feuilles horaires</h1>
+      <p class="muted">Session {{ mobileScanSession()?.period || '-' }} - {{ mobileScanSession()?.status || 'chargement' }}</p>
+
+      @if (scanError()) {
+        <p class="alert error">{{ scanError() }}</p>
+      }
+
+      @if (scanSuccess()) {
+        <p class="alert success">{{ scanSuccess() }}</p>
+      }
+
+      @if (mobileScanSession()?.status === 'COMPLETED') {
+        <div class="state-box success-box">
+          <strong>Scan terminé</strong>
+          <span>{{ mobileScanSession()?.photos?.length || 0 }} photo(s) reçue(s).</span>
         </div>
+      } @else if (mobileScanSession()?.status === 'EXPIRED') {
+        <div class="state-box error-box">
+          <strong>Session expirée</strong>
+          <span>Créer une nouvelle session depuis le dashboard RH.</span>
+        </div>
+      } @else {
+        <label class="mobile-upload">
+          <strong>Prendre ou importer des photos</strong>
+          <span>Vous pouvez ajouter plusieurs photos avant l'envoi.</span>
+          <input type="file" accept="image/*" capture="environment" multiple (change)="onScanPhotosSelected($event)" />
+        </label>
 
-        @if (scanError()) {
-          <p class="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ scanError() }}</p>
+        @if (scanPhotos().length > 0) {
+          <div class="photo-grid">
+            @for (photo of scanPhotos(); track photo.previewUrl; let index = $index) {
+              <article class="photo-thumb">
+                <img [src]="photo.previewUrl" alt="Photo scannée" />
+                <button type="button" (click)="removeScanPhoto(index)">Supprimer</button>
+              </article>
+            }
+          </div>
         }
 
-        @if (scanSuccess()) {
-          <p class="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{{ scanSuccess() }}</p>
+        <button class="primary full" type="button" [disabled]="scanLoading() || scanPhotos().length === 0" (click)="uploadScanPhotos()">
+          {{ scanLoading() ? 'Envoi...' : 'Envoyer les photos' }}
+        </button>
+      }
+    </section>
+  </main>
+} @else if (!user()) {
+  <main class="login-shell">
+    <section class="login-intro">
+      <div class="logo">BHM</div>
+      <p class="eyebrow">BHM RH - MVP</p>
+      <h1>Gestion des horaires, scans et exports RH.</h1>
+      <p>
+        Un flux simple pour importer les employés, scanner les feuilles horaires, contrôler les données
+        et générer l'export ERP mensuel.
+      </p>
+    </section>
+
+    <section class="login-card">
+      <p class="eyebrow">Connexion</p>
+      <h2>Accéder au système</h2>
+
+      <form class="form-stack" (ngSubmit)="login()">
+        <label>
+          <span>Email</span>
+          <input name="email" type="email" [ngModel]="email()" (ngModelChange)="email.set($event)" autocomplete="email" />
+        </label>
+
+        <label>
+          <span>Mot de passe</span>
+          <input name="password" type="password" [ngModel]="password()" (ngModelChange)="password.set($event)" autocomplete="current-password" />
+        </label>
+
+        @if (error()) {
+          <p class="alert error">{{ error() }}</p>
         }
 
-        @if (mobileScanSession()?.status === 'COMPLETED') {
-          <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-800">
-            <p class="font-medium">Scan terminé</p>
-            <p class="mt-1 text-sm">{{ mobileScanSession()?.photos?.length || 0 }} photo(s) reçue(s).</p>
-          </div>
-        } @else if (mobileScanSession()?.status === 'EXPIRED') {
-          <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">
-            <p class="font-medium">Session expirée</p>
-            <p class="mt-1 text-sm">Créer une nouvelle session depuis le dashboard RH.</p>
-          </div>
-        } @else {
-          <label class="block rounded-xl border border-dashed border-cyan-300 bg-cyan-50 p-4 text-center">
-            <span class="font-medium text-cyan-900">Prendre ou importer des photos</span>
-            <span class="mt-1 block text-sm text-cyan-800">Vous pouvez ajouter plusieurs photos avant l'envoi.</span>
-            <input
-              class="hidden"
-              type="file"
-              accept="image/*"
-              capture="environment"
-              multiple
-              (change)="onScanPhotosSelected($event)"
-            />
-          </label>
+        <button class="primary full" type="submit" [disabled]="loading()">
+          {{ loading() ? 'Connexion...' : 'Se connecter' }}
+        </button>
+      </form>
+    </section>
+  </main>
+} @else {
+  <main class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">BHM</div>
+        <div>
+          <strong>Time Management</strong>
+          <span>Responsable RH</span>
+        </div>
+      </div>
 
-          @if (scanPhotos().length > 0) {
-            <div class="mt-4 grid grid-cols-2 gap-3">
-              @for (photo of scanPhotos(); track photo.previewUrl; let index = $index) {
-                <div class="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                  <img class="h-40 w-full object-cover" [src]="photo.previewUrl" alt="Photo scannée" />
-                  <button class="w-full px-3 py-2 text-sm font-medium text-red-700" type="button" (click)="removeScanPhoto(index)">
-                    Supprimer
-                  </button>
-                </div>
-              }
-            </div>
-          }
-
-          <button
-            class="mt-4 w-full rounded-lg bg-cyan-700 px-4 py-3 font-medium text-white transition hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-60"
-            type="button"
-            [disabled]="scanLoading() || scanPhotos().length === 0"
-            (click)="uploadScanPhotos()"
-          >
-            {{ scanLoading() ? 'Envoi...' : 'Envoyer les photos' }}
+      <nav class="nav" aria-label="Navigation principale">
+        @for (item of navigationItems; track item.view) {
+          <button type="button" [class.active]="activeView() === item.view" (click)="setActiveView(item.view)">
+            <span>{{ item.label }}</span>
+            <small>{{ item.helper }}</small>
           </button>
         }
+      </nav>
+
+      <div class="side-note">
+        <strong>{{ user()?.fullName || user()?.email }}</strong>
+        <span>{{ user()?.role }}</span>
+        <button type="button" class="secondary full" (click)="logout()">Déconnexion</button>
       </div>
-    </section>
-  } @else {
-  <section class="mx-auto flex min-h-screen w-full max-w-7xl items-center px-5 py-8">
-    <div class="grid w-full gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
-      <div class="space-y-6">
-        <div class="inline-flex rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-sm text-cyan-100">
-          BHM RH - MVP sécurisé
+    </aside>
+
+    <section class="workspace">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Période de travail</p>
+          <h1>Tableau de bord RH</h1>
+          <p class="muted">Flux mensuel: employés, scans, OCR, validation, calcul et export.</p>
         </div>
 
-        <div class="space-y-4">
-          <h1 class="max-w-2xl text-4xl font-semibold tracking-tight text-white md:text-5xl">
-            Gestion moderne des horaires, scans et exports RH.
-          </h1>
-          <p class="max-w-xl text-base leading-7 text-slate-300">
-            Première unité fonctionnelle: authentification simple pour le Responsable RH et
-            l'Administrateur. Les modules scan, import, validation et export seront ajoutés un par un.
-          </p>
+        <label class="period-control">
+          <span>Période</span>
+          <input
+            type="month"
+            [ngModel]="documentPeriod()"
+            (ngModelChange)="documentPeriod.set($event); scanPeriod.set($event); timeClockPeriod.set($event); employeeImportPeriod.set($event); loadDocuments(); loadTimeClockImports(); loadOcrJobs(); loadValidationEntries(); loadCalculationData(); loadPayrollExports(); loadAuditLogs()"
+          />
+        </label>
+      </header>
+
+      <section class="stats">
+        <article class="stat">
+          <span>Employés</span>
+          <strong>{{ employees().length }}</strong>
+        </article>
+        <article class="stat">
+          <span>Documents</span>
+          <strong>{{ documents().length }}</strong>
+        </article>
+        <article class="stat">
+          <span>OCR terminés</span>
+          <strong>{{ completedOcrJobsCount() }}</strong>
+        </article>
+        <article class="stat">
+          <span>Validations</span>
+          <strong>{{ validatedEntriesCount() }}</strong>
+        </article>
+      </section>
+
+      <section class="workflow">
+        <div class="workflow-head">
+          <div>
+            <h2>Flux de traitement mensuel</h2>
+            <p class="muted">Chaque carte ouvre le module concerné. Une carte verte signifie que l'étape contient déjà des données exploitables.</p>
+          </div>
+          <span class="progress-label">{{ workflowProgress() }}%</span>
         </div>
+        <div class="scan-line"><span [style.width.%]="workflowProgress()"></span></div>
 
-        <div class="grid gap-3 sm:grid-cols-2">
-          <div class="rounded-xl border border-white/10 bg-white/5 p-4">
-            <p class="text-sm text-slate-400">Rôles MVP</p>
-            <p class="mt-1 font-medium text-white">Administrateur, Responsable RH</p>
-          </div>
-          <div class="rounded-xl border border-white/10 bg-white/5 p-4">
-            <p class="text-sm text-slate-400">Flux suivant</p>
-            <p class="mt-1 font-medium text-white">Employés, documents, scan mobile</p>
-          </div>
+        <div class="workflow-grid">
+          <button type="button" class="workflow-card" [class.done]="viewStatus('imports') === 'done'" (click)="setActiveView('imports')">
+            <span>1</span>
+            <strong>Imports de base</strong>
+            <small>Employés + pointeuse</small>
+          </button>
+          <button type="button" class="workflow-card" [class.done]="viewStatus('scan') === 'done'" (click)="setActiveView('scan')">
+            <span>2</span>
+            <strong>Scan feuilles</strong>
+            <small>QR mobile + photos</small>
+          </button>
+          <button type="button" class="workflow-card" [class.done]="viewStatus('ocr') === 'done'" (click)="setActiveView('ocr')">
+            <span>3</span>
+            <strong>OCR</strong>
+            <small>Document AI</small>
+          </button>
+          <button type="button" class="workflow-card" [class.done]="viewStatus('validation') === 'done'" (click)="setActiveView('validation')">
+            <span>4</span>
+            <strong>Validation</strong>
+            <small>Contrôle RH</small>
+          </button>
+          <button type="button" class="workflow-card" [class.done]="viewStatus('calculation') === 'done'" (click)="setActiveView('calculation')">
+            <span>5</span>
+            <strong>Calcul</strong>
+            <small>Rubriques paie</small>
+          </button>
+          <button type="button" class="workflow-card" [class.done]="viewStatus('export') === 'done'" (click)="setActiveView('export')">
+            <span>6</span>
+            <strong>Export ERP</strong>
+            <small>Fichier Excel</small>
+          </button>
         </div>
-      </div>
+      </section>
 
-      <section class="rounded-2xl border border-white/10 bg-white p-6 text-slate-950 shadow-2xl shadow-cyan-950/40">
-        @if (!user()) {
-          <div class="mb-6">
-            <p class="text-sm font-medium text-cyan-700">Connexion</p>
-            <h2 class="mt-1 text-2xl font-semibold">Accéder au système</h2>
-          </div>
-
-          <form class="space-y-4" (ngSubmit)="login()">
-            <label class="block">
-              <span class="text-sm font-medium text-slate-700">Email</span>
-              <input
-                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
-                name="email"
-                type="email"
-                [ngModel]="email()"
-                (ngModelChange)="email.set($event)"
-                autocomplete="email"
-              />
-            </label>
-
-            <label class="block">
-              <span class="text-sm font-medium text-slate-700">Mot de passe</span>
-              <input
-                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
-                name="password"
-                type="password"
-                [ngModel]="password()"
-                (ngModelChange)="password.set($event)"
-                autocomplete="current-password"
-              />
-            </label>
-
-            @if (error()) {
-              <p class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ error() }}</p>
-            }
-
-            <button
-              class="w-full rounded-lg bg-cyan-700 px-4 py-2.5 font-medium text-white transition hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-60"
-              type="submit"
-              [disabled]="loading()"
-            >
-              {{ loading() ? 'Connexion...' : 'Se connecter' }}
-            </button>
-          </form>
-        } @else {
-          <div class="mb-6 flex items-start justify-between gap-4">
-            <div>
-              <p class="text-sm font-medium text-cyan-700">Session active</p>
-              <h2 class="mt-1 text-2xl font-semibold">Tableau de bord RH</h2>
-            </div>
-            <button class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50" type="button" (click)="logout()">
-              Sortir
-            </button>
-          </div>
-
-          <div class="rounded-xl bg-slate-50 p-4">
-            <p class="font-medium">{{ user()?.fullName || user()?.email }}</p>
-            <p class="mt-1 text-sm text-slate-600">{{ user()?.email }} - {{ user()?.role }}</p>
-          </div>
-
-          <div class="mt-5 grid gap-3 sm:grid-cols-4">
-            <div class="rounded-xl border border-cyan-200 bg-cyan-50 p-4">
-              <p class="font-medium">Import employés</p>
-              <p class="mt-1 text-sm text-cyan-800">Unité MVP active.</p>
-            </div>
-            <div class="rounded-xl border border-slate-200 p-4">
-              <p class="font-medium">Employés en base</p>
-              <p class="mt-1 text-sm text-slate-500">{{ employees().length }} enregistré(s).</p>
-            </div>
-            <div class="rounded-xl border border-slate-200 p-4">
-              <p class="font-medium">Documents archivés</p>
-              <p class="mt-1 text-sm text-slate-500">{{ documents().length }} pour la période.</p>
-            </div>
-            <div class="rounded-xl border border-slate-200 p-4">
-              <p class="font-medium">Imports pointeuse</p>
-              <p class="mt-1 text-sm text-slate-500">{{ timeClockImports().length }} pour la période.</p>
-            </div>
-          </div>
-
-          <div class="mt-5 rounded-xl border border-slate-200 p-4">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p class="font-medium">Scan mobile par QR code</p>
-                <p class="text-sm text-slate-500">Créer une session, scanner le QR avec le téléphone RH, envoyer plusieurs photos.</p>
-              </div>
-              <button
-                class="rounded-lg bg-cyan-700 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-cyan-800 disabled:opacity-60"
-                type="button"
-                [disabled]="scanLoading()"
-                (click)="createScanSession()"
-              >
-                {{ scanLoading() ? 'Création...' : 'Créer QR scan' }}
-              </button>
-            </div>
-
-            <label class="mb-3 block max-w-48">
-              <span class="text-sm font-medium text-slate-700">Période scan</span>
-              <input
-                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
-                name="scanPeriod"
-                type="month"
-                [ngModel]="scanPeriod()"
-                (ngModelChange)="scanPeriod.set($event)"
-              />
-            </label>
-
-            @if (scanError()) {
-              <p class="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ scanError() }}</p>
-            }
-
-            @if (scanSession()) {
-              <div class="grid gap-4 sm:grid-cols-[180px_1fr] sm:items-center">
-                <img class="h-44 w-44 rounded-xl border border-slate-200 bg-white p-2" [src]="scanSession()?.qrCodeDataUrl" alt="QR code scan mobile" />
+      <section class="content-grid">
+        <article class="panel main-panel">
+          @switch (activeView()) {
+            @case ('overview') {
+              <div class="panel-title">
                 <div>
-                  <p class="font-medium">Session {{ scanSession()?.status }}</p>
-                  <p class="mt-1 break-all text-sm text-slate-500">{{ scanSession()?.mobileUrl }}</p>
-                  <p class="mt-2 text-sm text-slate-500">Photos reçues: {{ scanSession()?.photos?.length || 0 }}</p>
+                  <p class="eyebrow">Vue d'ensemble</p>
+                  <h2>État du mois</h2>
+                </div>
+                <button class="primary" type="button" (click)="setActiveView('scan')">Démarrer scan</button>
+              </div>
+
+              <div class="intake-grid">
+                <button type="button" class="intake-card" [class.done]="employees().length > 0" (click)="setActiveView('imports')">
+                  <strong>Liste employés</strong>
+                  <span>{{ employees().length }} employé(s) actifs ou importés.</span>
+                </button>
+                <button type="button" class="intake-card" [class.done]="timeSheetDocuments().length > 0" (click)="setActiveView('scan')">
+                  <strong>Feuilles horaires</strong>
+                  <span>{{ timeSheetDocuments().length }} document(s) scanné(s).</span>
+                </button>
+                <button type="button" class="intake-card" [class.done]="timeClockImports().length > 0" (click)="setActiveView('imports')">
+                  <strong>Rapport pointeuse</strong>
+                  <span>{{ timeClockImports().length }} import(s) disponible(s).</span>
+                </button>
+              </div>
+
+              <div class="mini-list">
+                <h3>Derniers documents</h3>
+                @for (documentFile of documents().slice(0, 5); track documentFile.id) {
+                  <div class="list-row">
+                    <span>{{ documentFile.originalName }}</span>
+                    <small>{{ documentFile.type }} - {{ documentFile.period }}</small>
+                  </div>
+                } @empty {
+                  <p class="empty">Aucun document pour le moment.</p>
+                }
+              </div>
+
+              <div class="mini-list employee-preview">
+                <h3>Employés en base</h3>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Matricule</th>
+                        <th>Nom</th>
+                        <th>Poste</th>
+                        <th>Statut</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (employee of employees().slice(0, 6); track employee.id) {
+                        <tr>
+                          <td>{{ employee.matricule }}</td>
+                          <td>{{ employee.fullName }}</td>
+                          <td>{{ employee.jobTitle || '-' }}</td>
+                          <td><span class="badge">{{ employee.isActive ? 'Actif' : 'Inactif' }}</span></td>
+                        </tr>
+                      } @empty {
+                        <tr><td colspan="4">Aucun employé importé.</td></tr>
+                      }
+                    </tbody>
+                  </table>
                 </div>
               </div>
             }
-          </div>
 
-          <div class="mt-5 rounded-xl border border-slate-200 p-4">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p class="font-medium">Extraction OCR Document AI</p>
-                <p class="text-sm text-slate-500">Lancer l'extraction sur une feuille horaire scannée de la période.</p>
+            @case ('scan') {
+              <div class="panel-title">
+                <div>
+                  <p class="eyebrow">Scan mobile</p>
+                  <h2>Créer une session QR</h2>
+                </div>
+                <button class="primary" type="button" [disabled]="scanLoading()" (click)="createScanSession()">
+                  {{ scanLoading() ? 'Création...' : 'Créer QR scan' }}
+                </button>
               </div>
-              <button class="text-sm font-medium text-cyan-700" type="button" (click)="loadOcrJobs()">Actualiser</button>
-            </div>
 
-            @if (ocrError()) {
-              <p class="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ ocrError() }}</p>
+              <div class="two-cols">
+                <label>
+                  <span>Période scan</span>
+                  <input type="month" [ngModel]="scanPeriod()" (ngModelChange)="scanPeriod.set($event)" />
+                </label>
+                <div class="hint-card">
+                  Le RH ouvre cette page sur laptop, scanne le QR avec son téléphone, ajoute plusieurs photos, puis envoie le lot.
+                </div>
+              </div>
+
+              @if (scanError()) {
+                <p class="alert error">{{ scanError() }}</p>
+              }
+              @if (scanSuccess()) {
+                <p class="alert success">{{ scanSuccess() }}</p>
+              }
+
+              @if (scanSession()) {
+                <div class="qr-layout">
+                  <img [src]="scanSession()?.qrCodeDataUrl" alt="QR code scan mobile" />
+                  <div>
+                    <strong>Session {{ scanSession()?.status }}</strong>
+                    <p class="muted break">{{ scanSession()?.mobileUrl }}</p>
+                    <p class="muted">Photos reçues: {{ scanSession()?.photos?.length || 0 }}</p>
+                    <p class="muted">Expiration: {{ scanSession()?.expiresAt | date:'short' }}</p>
+                  </div>
+                </div>
+              } @else {
+                <p class="empty">Aucune session scan active.</p>
+              }
             }
 
-            @if (ocrSuccess()) {
-              <p class="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{{ ocrSuccess() }}</p>
-            }
+            @case ('ocr') {
+              <div class="panel-title">
+                <div>
+                  <p class="eyebrow">OCR</p>
+                  <h2>Extraction des feuilles horaires</h2>
+                </div>
+                <button class="secondary" type="button" (click)="loadOcrJobs()">Actualiser</button>
+              </div>
 
-            <div class="grid gap-3 md:grid-cols-[1fr_0.9fr]">
-              <div class="max-h-56 overflow-auto rounded-lg border border-slate-200">
-                <table class="w-full text-left text-sm">
-                  <thead class="bg-slate-50 text-slate-500">
+              @if (ocrError()) {
+                <p class="alert error">{{ ocrError() }}</p>
+              }
+              @if (ocrSuccess()) {
+                <p class="alert success">{{ ocrSuccess() }}</p>
+              }
+
+              <div class="table-wrap">
+                <table>
+                  <thead>
                     <tr>
-                      <th class="px-3 py-2">Feuille scannée</th>
-                      <th class="px-3 py-2">Stockage</th>
-                      <th class="px-3 py-2">Action</th>
+                      <th>Document</th>
+                      <th>Période</th>
+                      <th>Action</th>
                     </tr>
                   </thead>
                   <tbody>
-                    @for (doc of timeSheetDocuments(); track doc.id) {
-                      <tr class="border-t border-slate-100">
-                        <td class="px-3 py-2">{{ doc.originalName }}</td>
-                        <td class="px-3 py-2">{{ doc.storageProvider }}</td>
-                        <td class="px-3 py-2">
-                          <button
-                            class="text-sm font-medium text-cyan-700 disabled:text-slate-400"
-                            type="button"
-                            [disabled]="ocrLoading()"
-                            (click)="runOcr(doc)"
-                          >
-                            {{ ocrLoading() ? 'OCR...' : 'Lancer OCR' }}
+                    @for (documentFile of timeSheetDocuments(); track documentFile.id) {
+                      <tr>
+                        <td>{{ documentFile.originalName }}</td>
+                        <td>{{ documentFile.period }}</td>
+                        <td>
+                          <button class="secondary small" type="button" [disabled]="ocrLoading()" (click)="runOcr(documentFile)">
+                            Lancer OCR
                           </button>
                         </td>
                       </tr>
                     } @empty {
-                      <tr>
-                        <td class="px-3 py-6 text-center text-slate-500" colspan="3">
-                          Aucune feuille horaire scannée pour cette période.
-                        </td>
-                      </tr>
+                      <tr><td colspan="3">Aucune feuille horaire scannée.</td></tr>
                     }
                   </tbody>
                 </table>
               </div>
 
-              <div class="rounded-lg bg-slate-50 p-4">
-                <p class="font-medium">Dernier traitement</p>
-                @if (latestOcrJob()) {
-                  <p class="mt-2 text-sm text-slate-600">{{ latestOcrJob()?.documentFile?.originalName }}</p>
-                  <p class="mt-1 text-sm">
-                    Statut:
-                    <span class="font-medium" [class.text-emerald-700]="latestOcrJob()?.status === 'COMPLETED'" [class.text-red-700]="latestOcrJob()?.status === 'FAILED'">
-                      {{ latestOcrJob()?.status }}
-                    </span>
-                  </p>
-                  @if (latestOcrJob()?.summary) {
-                    <div class="mt-3 grid grid-cols-2 gap-2 text-center text-xs">
-                      <div class="rounded-lg bg-white p-2"><b>{{ latestOcrJob()?.summary?.candidateRows }}</b><br />Lignes</div>
-                      <div class="rounded-lg bg-white p-2"><b>{{ latestOcrJob()?.summary?.matchedEmployees }}</b><br />Liés</div>
-                    </div>
-                  }
-                  @if (latestOcrJob()?.status === 'COMPLETED') {
-                    <button
-                      class="mt-3 w-full rounded-lg bg-slate-950 px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
-                      type="button"
-                      [disabled]="validationLoading()"
-                      (click)="prepareValidationFromOcr(latestOcrJob()!)"
-                    >
-                      Préparer la validation
-                    </button>
-                  }
-                } @else {
-                  <p class="mt-2 text-sm text-slate-500">Aucun traitement lancé dans cette session.</p>
-                }
-
-                @if (ocrJobs().length > 0) {
-                  <p class="mt-4 text-xs font-medium uppercase tracking-wide text-slate-400">Historique période</p>
-                  <div class="mt-2 space-y-2">
-                    @for (job of ocrJobs().slice(0, 3); track job.id) {
-                      <div class="flex items-center justify-between gap-3 text-sm">
-                        <span class="truncate">{{ job.documentFile.originalName }}</span>
-                        <button
-                          class="font-medium"
-                          type="button"
-                          [class.text-cyan-700]="job.status === 'COMPLETED'"
-                          [disabled]="job.status !== 'COMPLETED' || validationLoading()"
-                          (click)="prepareValidationFromOcr(job)"
-                        >
-                          {{ job.status === 'COMPLETED' ? 'Préparer' : job.status }}
-                        </button>
-                      </div>
+              <div class="mini-list">
+                <h3>Traitements OCR</h3>
+                @for (job of ocrJobs(); track job.id) {
+                  <div class="list-row">
+                    <span>{{ job.documentFile.originalName }}</span>
+                    <small>{{ job.status }} - lignes: {{ job.rows.length }}</small>
+                    @if (job.status === 'COMPLETED') {
+                      <button class="secondary small" type="button" [disabled]="validationLoading()" (click)="prepareValidationFromOcr(job)">
+                        Préparer validation
+                      </button>
                     }
                   </div>
+                } @empty {
+                  <p class="empty">Aucun traitement OCR chargé.</p>
                 }
               </div>
-            </div>
-          </div>
-
-          <div class="mt-5 rounded-xl border border-slate-200 p-4">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p class="font-medium">Vérification et validation</p>
-                <p class="text-sm text-slate-500">Corriger les lignes extraites avant calcul.</p>
-              </div>
-              <div class="flex gap-2">
-                <button class="text-sm font-medium text-cyan-700" type="button" (click)="loadValidationEntries()">Actualiser</button>
-                <button
-                  class="rounded-lg bg-slate-950 px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
-                  type="button"
-                  [disabled]="validationLoading() || validationEntries().length === 0"
-                  (click)="validateCurrentPeriod()"
-                >
-                  Valider période
-                </button>
-              </div>
-            </div>
-
-            @if (validationError()) {
-              <p class="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ validationError() }}</p>
             }
 
-            @if (validationSuccess()) {
-              <p class="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{{ validationSuccess() }}</p>
-            }
-
-            <div class="max-h-72 overflow-auto rounded-lg border border-slate-200">
-              <table class="w-full min-w-[760px] text-left text-sm">
-                <thead class="bg-slate-50 text-slate-500">
-                  <tr>
-                    <th class="px-3 py-2">Matricule</th>
-                    <th class="px-3 py-2">Employé</th>
-                    <th class="px-3 py-2">Date</th>
-                    <th class="px-3 py-2">Minutes</th>
-                    <th class="px-3 py-2">Absence</th>
-                    <th class="px-3 py-2">État</th>
-                    <th class="px-3 py-2">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (entry of validationEntries(); track entry.id) {
-                    <tr class="border-t border-slate-100 align-top">
-                      <td class="px-3 py-2">
-                        <input class="w-28 rounded border border-slate-300 px-2 py-1" [(ngModel)]="entry.matricule" />
-                      </td>
-                      <td class="px-3 py-2">
-                        <input class="w-40 rounded border border-slate-300 px-2 py-1" [(ngModel)]="entry.employeeName" />
-                      </td>
-                      <td class="px-3 py-2">
-                        <input
-                          class="w-36 rounded border border-slate-300 px-2 py-1"
-                          type="date"
-                          [ngModel]="dateInputValue(entry.workDate)"
-                          (ngModelChange)="entry.workDate = $event"
-                        />
-                      </td>
-                      <td class="px-3 py-2">
-                        <input class="w-24 rounded border border-slate-300 px-2 py-1" type="number" min="0" [(ngModel)]="entry.workedMinutes" />
-                      </td>
-                      <td class="px-3 py-2">
-                        <input type="checkbox" [(ngModel)]="entry.isAbsence" />
-                      </td>
-                      <td class="px-3 py-2">
-                        <span class="rounded-full px-2 py-1 text-xs" [class.bg-emerald-50]="entry.status === 'VALIDATED'" [class.text-emerald-700]="entry.status === 'VALIDATED'" [class.bg-red-50]="entry.status === 'BLOCKED'" [class.text-red-700]="entry.status === 'BLOCKED'" [class.bg-slate-100]="entry.status === 'DRAFT'">
-                          {{ entry.status }}
-                        </span>
-                        @if (entry.errors.length > 0) {
-                          <div class="mt-1 text-xs text-red-700">
-                            @for (error of entry.errors; track error) {
-                              <span>{{ validationErrorLabel(error) }}</span><br />
-                            }
-                          </div>
-                        }
-                      </td>
-                      <td class="px-3 py-2">
-                        <div class="flex gap-2">
-                          <button class="font-medium text-cyan-700" type="button" [disabled]="validationLoading()" (click)="saveValidationEntry(entry)">
-                            Corriger
-                          </button>
-                          <button class="font-medium text-emerald-700 disabled:text-slate-400" type="button" [disabled]="validationLoading() || entry.errors.length > 0" (click)="validateEntry(entry)">
-                            Valider
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td class="px-3 py-6 text-center text-slate-500" colspan="7">
-                        Aucune ligne préparée pour validation.
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="mt-5 rounded-xl border border-slate-200 p-4">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p class="font-medium">Moteur de calcul métier</p>
-                <p class="text-sm text-slate-500">Calculer les rubriques à partir des lignes validées.</p>
-              </div>
-              <div class="flex gap-2">
-                <button class="text-sm font-medium text-cyan-700" type="button" (click)="loadCalculationData()">Actualiser</button>
-                <button
-                  class="rounded-lg bg-slate-950 px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
-                  type="button"
-                  [disabled]="calculationLoading()"
-                  (click)="runCalculation()"
-                >
-                  {{ calculationLoading() ? 'Calcul...' : 'Lancer calcul' }}
-                </button>
-              </div>
-            </div>
-
-            @if (calculationError()) {
-              <p class="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ calculationError() }}</p>
-            }
-
-            @if (calculationSuccess()) {
-              <p class="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{{ calculationSuccess() }}</p>
-            }
-
-            <div class="mb-4 grid gap-3 md:grid-cols-[1fr_1.2fr]">
-              <div class="rounded-lg bg-slate-50 p-3">
-                <p class="text-sm font-medium">Jours fériés</p>
-                <div class="mt-3 flex flex-wrap items-end gap-2">
-                  <label class="min-w-36 flex-1">
-                    <span class="text-xs text-slate-500">Date</span>
-                    <input
-                      class="mt-1 w-full rounded border border-slate-300 px-2 py-1.5"
-                      type="date"
-                      [ngModel]="holidayDate()"
-                      (ngModelChange)="holidayDate.set($event)"
-                    />
-                  </label>
-                  <label class="min-w-36 flex-1">
-                    <span class="text-xs text-slate-500">Libellé</span>
-                    <input
-                      class="mt-1 w-full rounded border border-slate-300 px-2 py-1.5"
-                      [ngModel]="holidayLabel()"
-                      (ngModelChange)="holidayLabel.set($event)"
-                    />
-                  </label>
-                  <button class="rounded bg-white px-3 py-1.5 text-sm font-medium text-cyan-700" type="button" (click)="saveHoliday()">
-                    Enregistrer
-                  </button>
-                </div>
-                <p class="mt-3 text-xs text-slate-500">{{ holidays().length }} jour(s) férié(s) enregistrés pour l'année.</p>
-              </div>
-
-              <div class="rounded-lg bg-slate-50 p-3">
-                <p class="text-sm font-medium">Rubriques actives</p>
-                <div class="mt-2 flex flex-wrap gap-2">
-                  @for (rubrique of rubriques(); track rubrique.id) {
-                    <span class="rounded-full bg-white px-2 py-1 text-xs text-slate-700">{{ rubrique.label }}</span>
-                  } @empty {
-                    <span class="text-sm text-slate-500">Les rubriques seront créées automatiquement.</span>
-                  }
-                </div>
-              </div>
-            </div>
-
-            @if (latestCalculationRun()) {
-              <div class="mb-3 grid grid-cols-2 gap-2 text-center text-sm sm:grid-cols-4">
-                <div class="rounded-lg bg-slate-50 p-2"><b>{{ latestCalculationRun()?.summary?.employees }}</b><br />Employés</div>
-                <div class="rounded-lg bg-slate-50 p-2"><b>{{ latestCalculationRun()?.summary?.validatedEntries }}</b><br />Lignes validées</div>
-                <div class="rounded-lg bg-slate-50 p-2"><b>{{ latestCalculationRun()?.summary?.rubriques }}</b><br />Rubriques</div>
-                <div class="rounded-lg bg-slate-50 p-2"><b>{{ latestCalculationRun()?.summary?.totalHours }}</b><br />Total heures</div>
-              </div>
-            }
-
-            <div class="max-h-72 overflow-auto rounded-lg border border-slate-200">
-              <table class="w-full min-w-[720px] text-left text-sm">
-                <thead class="bg-slate-50 text-slate-500">
-                  <tr>
-                    <th class="px-3 py-2">Matricule</th>
-                    <th class="px-3 py-2">Employé</th>
-                    <th class="px-3 py-2">Rubrique</th>
-                    <th class="px-3 py-2">Valeur</th>
-                    <th class="px-3 py-2">Minutes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (line of latestCalculationLines(); track line.id) {
-                    <tr class="border-t border-slate-100">
-                      <td class="px-3 py-2">{{ line.employee.matricule }}</td>
-                      <td class="px-3 py-2">{{ line.employee.fullName }}</td>
-                      <td class="px-3 py-2">{{ line.rubrique.label }}</td>
-                      <td class="px-3 py-2 font-medium">{{ line.valueNumber }}</td>
-                      <td class="px-3 py-2">{{ line.valueMinutes || 0 }}</td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td class="px-3 py-6 text-center text-slate-500" colspan="5">
-                        Aucun calcul lancé pour cette période.
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="mt-5 rounded-xl border border-slate-200 p-4">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p class="font-medium">Export vers ERP BHM</p>
-                <p class="text-sm text-slate-500">Générer un fichier Excel à partir du dernier calcul de la période.</p>
-              </div>
-              <div class="flex gap-2">
-                <button class="text-sm font-medium text-cyan-700" type="button" (click)="loadPayrollExports()">Actualiser</button>
-                <button
-                  class="rounded-lg bg-slate-950 px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
-                  type="button"
-                  [disabled]="exportLoading() || !latestCalculationRun()"
-                  (click)="createPayrollExport()"
-                >
-                  {{ exportLoading() ? 'Export...' : 'Générer Excel' }}
-                </button>
-              </div>
-            </div>
-
-            @if (exportError()) {
-              <p class="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ exportError() }}</p>
-            }
-
-            @if (exportSuccess()) {
-              <p class="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{{ exportSuccess() }}</p>
-            }
-
-            @if (latestPayrollExport()) {
-              <div class="mb-3 grid grid-cols-2 gap-2 text-center text-sm sm:grid-cols-4">
-                <div class="rounded-lg bg-slate-50 p-2"><b>{{ latestPayrollExport()?.format }}</b><br />Format</div>
-                <div class="rounded-lg bg-slate-50 p-2"><b>{{ latestPayrollExport()?.summary?.employees }}</b><br />Employés</div>
-                <div class="rounded-lg bg-slate-50 p-2"><b>{{ latestPayrollExport()?.summary?.rubriques }}</b><br />Rubriques</div>
-                <div class="rounded-lg bg-slate-50 p-2"><b>{{ latestPayrollExport()?.summary?.lines }}</b><br />Lignes</div>
-              </div>
-            }
-
-            <div class="max-h-56 overflow-auto rounded-lg border border-slate-200">
-              <table class="w-full text-left text-sm">
-                <thead class="bg-slate-50 text-slate-500">
-                  <tr>
-                    <th class="px-3 py-2">Fichier</th>
-                    <th class="px-3 py-2">Statut</th>
-                    <th class="px-3 py-2">Créé le</th>
-                    <th class="px-3 py-2">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (payrollExport of payrollExports(); track payrollExport.id) {
-                    <tr class="border-t border-slate-100">
-                      <td class="px-3 py-2">{{ payrollExport.fileName }}</td>
-                      <td class="px-3 py-2">{{ payrollExport.status }}</td>
-                      <td class="px-3 py-2">{{ payrollExport.createdAt | date: 'yyyy-MM-dd HH:mm' }}</td>
-                      <td class="px-3 py-2">
-                        <button class="text-sm font-medium text-cyan-700" type="button" (click)="downloadDocument(payrollExport.documentFile)">
-                          Télécharger
-                        </button>
-                      </td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td class="px-3 py-6 text-center text-slate-500" colspan="4">
-                        Aucun export généré pour cette période.
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="mt-5 rounded-xl border border-slate-200 p-4">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p class="font-medium">Audit et traçabilité</p>
-                <p class="text-sm text-slate-500">Dernières actions métier enregistrées pour la période.</p>
-              </div>
-              <button class="text-sm font-medium text-cyan-700" type="button" (click)="loadAuditLogs()">Actualiser</button>
-            </div>
-
-            @if (auditError()) {
-              <p class="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ auditError() }}</p>
-            }
-
-            <div class="max-h-56 overflow-auto rounded-lg border border-slate-200">
-              <table class="w-full min-w-[680px] text-left text-sm">
-                <thead class="bg-slate-50 text-slate-500">
-                  <tr>
-                    <th class="px-3 py-2">Action</th>
-                    <th class="px-3 py-2">Entité</th>
-                    <th class="px-3 py-2">Utilisateur</th>
-                    <th class="px-3 py-2">Date</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (log of auditLogs(); track log.id) {
-                    <tr class="border-t border-slate-100">
-                      <td class="px-3 py-2 font-medium">{{ log.action }}</td>
-                      <td class="px-3 py-2">{{ log.entityType }}</td>
-                      <td class="px-3 py-2">{{ log.user?.fullName || log.user?.email || '-' }}</td>
-                      <td class="px-3 py-2">{{ log.createdAt | date: 'yyyy-MM-dd HH:mm' }}</td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td class="px-3 py-6 text-center text-slate-500" colspan="4">
-                        Aucune action auditée pour cette période.
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="mt-5 rounded-xl border border-slate-200 p-4">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p class="font-medium">Import du rapport pointeuse</p>
-                <p class="text-sm text-slate-500">Importer le fichier de présence administratif pour la période.</p>
-              </div>
-              <button class="text-sm font-medium text-cyan-700" type="button" (click)="loadTimeClockImports()">Actualiser</button>
-            </div>
-
-            <div class="flex flex-wrap items-end gap-3">
-              <label class="min-w-32 flex-1">
-                <span class="text-sm font-medium text-slate-700">Période</span>
-                <input
-                  class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
-                  name="timeClockPeriod"
-                  type="month"
-                  [ngModel]="timeClockPeriod()"
-                  (ngModelChange)="timeClockPeriod.set($event); loadTimeClockImports()"
-                />
-              </label>
-
-              <label class="min-w-52 flex-[2]">
-                <span class="text-sm font-medium text-slate-700">Fichier pointeuse</span>
-                <input
-                  class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  type="file"
-                  accept=".csv,.txt,.xlsx"
-                  (change)="onTimeClockFileSelected($event)"
-                />
-              </label>
-
-              <button
-                class="rounded-lg bg-cyan-700 px-4 py-2.5 font-medium text-white transition hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-60"
-                type="button"
-                [disabled]="timeClockLoading() || !timeClockFile()"
-                (click)="importTimeClockReport()"
-              >
-                {{ timeClockLoading() ? 'Import...' : 'Importer pointeuse' }}
-              </button>
-            </div>
-
-            @if (timeClockFile()) {
-              <p class="mt-3 text-sm text-slate-500">Fichier sélectionné: {{ timeClockFile()?.name }}</p>
-            }
-
-            @if (timeClockError()) {
-              <p class="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ timeClockError() }}</p>
-            }
-
-            @if (timeClockSuccess()) {
-              <p class="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{{ timeClockSuccess() }}</p>
-            }
-
-            @if (timeClockImport()) {
-              <div class="mt-4 grid grid-cols-2 gap-2 text-center text-sm sm:grid-cols-5">
-                <div class="rounded-lg bg-slate-50 p-2"><b>{{ timeClockImport()?.summary?.total }}</b><br />Lignes</div>
-                <div class="rounded-lg bg-emerald-50 p-2 text-emerald-700"><b>{{ timeClockImport()?.summary?.valid }}</b><br />Valides</div>
-                <div class="rounded-lg bg-red-50 p-2 text-red-700"><b>{{ timeClockImport()?.summary?.invalid }}</b><br />Erreurs</div>
-                <div class="rounded-lg bg-slate-50 p-2"><b>{{ timeClockImport()?.summary?.matchedEmployees }}</b><br />Liés</div>
-                <div class="rounded-lg bg-slate-50 p-2"><b>{{ timeClockImport()?.summary?.unmatchedEmployees }}</b><br />Non liés</div>
-              </div>
-
-              <div class="mt-4 max-h-56 overflow-auto rounded-lg border border-slate-200">
-                <table class="w-full text-left text-sm">
-                  <thead class="bg-slate-50 text-slate-500">
-                    <tr>
-                      <th class="px-3 py-2">Matricule</th>
-                      <th class="px-3 py-2">Employé</th>
-                      <th class="px-3 py-2">Date</th>
-                      <th class="px-3 py-2">Heures</th>
-                      <th class="px-3 py-2">État</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (row of timeClockImport()?.rows ?? []; track row.id) {
-                      <tr class="border-t border-slate-100">
-                        <td class="px-3 py-2">{{ row.matricule || '-' }}</td>
-                        <td class="px-3 py-2">{{ row.fullName || row.employee?.fullName || '-' }}</td>
-                        <td class="px-3 py-2">{{ row.workDate ? (row.workDate | date: 'yyyy-MM-dd') : '-' }}</td>
-                        <td class="px-3 py-2">{{ row.checkIn || '-' }} - {{ row.checkOut || '-' }}</td>
-                        <td class="px-3 py-2">{{ row.errors.length ? row.errors.join(', ') : 'OK' }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
-          </div>
-
-          <div class="mt-5 rounded-xl border border-slate-200 p-4">
-            <div class="flex flex-wrap items-end gap-3">
-              <label class="min-w-32 flex-1">
-                <span class="text-sm font-medium text-slate-700">Période</span>
-                <input
-                  class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
-                  name="employeeImportPeriod"
-                  type="month"
-                  [ngModel]="employeeImportPeriod()"
-                  (ngModelChange)="employeeImportPeriod.set($event)"
-                />
-              </label>
-
-              <label class="min-w-52 flex-[2]">
-                <span class="text-sm font-medium text-slate-700">Fichier employés</span>
-                <input
-                  class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  type="file"
-                  accept=".csv,.xlsx"
-                  (change)="onEmployeeFileSelected($event)"
-                />
-              </label>
-
-              <button
-                class="rounded-lg bg-cyan-700 px-4 py-2.5 font-medium text-white transition hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-60"
-                type="button"
-                [disabled]="employeeImportLoading() || !employeeFile()"
-                (click)="previewEmployeeImport()"
-              >
-                Prévisualiser
-              </button>
-            </div>
-
-            @if (employeeFile()) {
-              <p class="mt-3 text-sm text-slate-500">Fichier sélectionné: {{ employeeFile()?.name }}</p>
-            }
-
-            @if (employeeError()) {
-              <p class="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ employeeError() }}</p>
-            }
-
-            @if (employeeSuccess()) {
-              <p class="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{{ employeeSuccess() }}</p>
-            }
-          </div>
-
-          @if (employeeImport()) {
-            <div class="mt-5 rounded-xl border border-slate-200 p-4">
-              <div class="flex flex-wrap items-center justify-between gap-3">
+            @case ('validation') {
+              <div class="panel-title">
                 <div>
-                  <p class="font-medium">Aperçu import {{ employeeImport()?.period }}</p>
-                  <p class="text-sm text-slate-500">{{ employeeImport()?.fileName }} - {{ employeeImport()?.status }}</p>
+                  <p class="eyebrow">Validation RH</p>
+                  <h2>Contrôler les lignes extraites</h2>
                 </div>
-                <button
-                  class="rounded-lg bg-slate-950 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-                  type="button"
-                  [disabled]="employeeImportLoading() || employeeImport()?.status !== 'PENDING' || (employeeImport()?.summary?.INVALID ?? 0) > 0"
-                  (click)="confirmEmployeeImport()"
-                >
-                  Confirmer la synchronisation
-                </button>
+                <div class="actions">
+                  <button class="secondary" type="button" (click)="loadValidationEntries()">Actualiser</button>
+                  <button class="primary" type="button" [disabled]="validationLoading()" (click)="validateCurrentPeriod()">Valider tout</button>
+                </div>
               </div>
 
-              <div class="mt-4 grid grid-cols-3 gap-2 text-center text-sm sm:grid-cols-6">
-                <div class="rounded-lg bg-slate-50 p-2"><b>{{ employeeImport()?.summary?.NEW }}</b><br />Nouveaux</div>
-                <div class="rounded-lg bg-slate-50 p-2"><b>{{ employeeImport()?.summary?.UPDATE }}</b><br />Modifiés</div>
-                <div class="rounded-lg bg-slate-50 p-2"><b>{{ employeeImport()?.summary?.UNCHANGED }}</b><br />Inchangés</div>
-                <div class="rounded-lg bg-slate-50 p-2"><b>{{ employeeImport()?.summary?.REACTIVATE }}</b><br />Réactivés</div>
-                <div class="rounded-lg bg-slate-50 p-2"><b>{{ employeeImport()?.summary?.DEACTIVATE }}</b><br />Désactivés</div>
-                <div class="rounded-lg bg-red-50 p-2 text-red-700"><b>{{ employeeImport()?.summary?.INVALID }}</b><br />Erreurs</div>
-              </div>
+              @if (validationError()) {
+                <p class="alert error">{{ validationError() }}</p>
+              }
+              @if (validationSuccess()) {
+                <p class="alert success">{{ validationSuccess() }}</p>
+              }
 
-              <div class="mt-4 max-h-56 overflow-auto rounded-lg border border-slate-200">
-                <table class="w-full text-left text-sm">
-                  <thead class="bg-slate-50 text-slate-500">
+              <div class="table-wrap">
+                <table>
+                  <thead>
                     <tr>
-                      <th class="px-3 py-2">Action</th>
-                      <th class="px-3 py-2">Matricule</th>
-                      <th class="px-3 py-2">Employé</th>
-                      <th class="px-3 py-2">Service</th>
+                      <th>Matricule</th>
+                      <th>Employé</th>
+                      <th>Date</th>
+                      <th>Minutes</th>
+                      <th>Absence</th>
+                      <th>Statut</th>
+                      <th></th>
                     </tr>
                   </thead>
                   <tbody>
-                    @for (row of employeeImport()?.rows ?? []; track row.id) {
-                      <tr class="border-t border-slate-100">
-                        <td class="px-3 py-2 font-medium">{{ row.action }}</td>
-                        <td class="px-3 py-2">{{ row.matricule || '-' }}</td>
-                        <td class="px-3 py-2">{{ row.fullName || '-' }}</td>
-                        <td class="px-3 py-2">{{ row.department || '-' }}</td>
+                    @for (entry of validationEntries(); track entry.id) {
+                      <tr>
+                        <td><input class="compact-input" [(ngModel)]="entry.matricule" /></td>
+                        <td><input class="compact-input wide" [(ngModel)]="entry.employeeName" /></td>
+                        <td><input class="compact-input" type="date" [ngModel]="dateInputValue(entry.workDate)" (ngModelChange)="entry.workDate = $event" /></td>
+                        <td><input class="compact-input" type="number" [(ngModel)]="entry.workedMinutes" /></td>
+                        <td><input type="checkbox" [(ngModel)]="entry.isAbsence" /></td>
+                        <td><span class="badge" [class.error-badge]="entry.status === 'BLOCKED'">{{ entry.status }}</span></td>
+                        <td class="row-actions">
+                          <button class="secondary small" type="button" (click)="saveValidationEntry(entry)">Sauver</button>
+                          <button class="primary small" type="button" (click)="validateEntry(entry)">Valider</button>
+                        </td>
                       </tr>
+                    } @empty {
+                      <tr><td colspan="7">Aucune ligne à valider.</td></tr>
                     }
                   </tbody>
                 </table>
               </div>
-            </div>
-          }
+            }
 
-          <div class="mt-5 rounded-xl border border-slate-200 p-4">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p class="font-medium">Gestion des fichiers</p>
-                <p class="text-sm text-slate-500">Upload sécurisé et archive par période.</p>
+            @case ('calculation') {
+              <div class="panel-title">
+                <div>
+                  <p class="eyebrow">Calcul métier</p>
+                  <h2>Rubriques et jours fériés</h2>
+                </div>
+                <div class="actions">
+                  <button class="secondary" type="button" (click)="loadCalculationData()">Actualiser</button>
+                  <button class="primary" type="button" [disabled]="calculationLoading()" (click)="runCalculation()">Lancer calcul</button>
+                </div>
               </div>
-              <button class="text-sm font-medium text-cyan-700" type="button" (click)="loadDocuments()">Actualiser</button>
-            </div>
 
-            <div class="flex flex-wrap items-end gap-3">
-              <label class="min-w-32 flex-1">
-                <span class="text-sm font-medium text-slate-700">Période</span>
-                <input
-                  class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
-                  name="documentPeriod"
-                  type="month"
-                  [ngModel]="documentPeriod()"
-                  (ngModelChange)="documentPeriod.set($event); loadDocuments()"
-                />
-              </label>
+              @if (calculationError()) {
+                <p class="alert error">{{ calculationError() }}</p>
+              }
+              @if (calculationSuccess()) {
+                <p class="alert success">{{ calculationSuccess() }}</p>
+              }
 
-              <label class="min-w-52 flex-1">
-                <span class="text-sm font-medium text-slate-700">Type</span>
-                <select
-                  class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
-                  name="documentType"
-                  [ngModel]="documentType()"
-                  (ngModelChange)="documentType.set($event)"
-                >
-                  @for (type of documentTypes; track type.value) {
-                    <option [value]="type.value">{{ type.label }}</option>
-                  }
-                </select>
-              </label>
-
-              <label class="min-w-52 flex-[2]">
-                <span class="text-sm font-medium text-slate-700">Fichier</span>
-                <input
-                  class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  type="file"
-                  (change)="onDocumentFileSelected($event)"
-                />
-              </label>
-
-              <button
-                class="rounded-lg bg-slate-950 px-4 py-2.5 font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-                type="button"
-                [disabled]="documentLoading() || !documentFile()"
-                (click)="uploadDocument()"
-              >
-                Archiver
-              </button>
-            </div>
-
-            @if (documentFile()) {
-              <p class="mt-3 text-sm text-slate-500">Fichier sélectionné: {{ documentFile()?.name }}</p>
-            }
-
-            @if (documentError()) {
-              <p class="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ documentError() }}</p>
-            }
-
-            @if (documentSuccess()) {
-              <p class="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{{ documentSuccess() }}</p>
-            }
-
-            <div class="mt-4 max-h-60 overflow-auto rounded-lg border border-slate-200">
-              <table class="w-full text-left text-sm">
-                <thead class="bg-slate-50 text-slate-500">
-                  <tr>
-                    <th class="px-3 py-2">Document</th>
-                    <th class="px-3 py-2">Type</th>
-                    <th class="px-3 py-2">Stockage</th>
-                    <th class="px-3 py-2">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (doc of documents(); track doc.id) {
-                    <tr class="border-t border-slate-100">
-                      <td class="px-3 py-2">{{ doc.originalName }}</td>
-                      <td class="px-3 py-2">{{ doc.type }}</td>
-                      <td class="px-3 py-2">{{ doc.storageProvider }}</td>
-                      <td class="px-3 py-2">
-                        <button class="text-sm font-medium text-cyan-700" type="button" (click)="downloadDocument(doc)">
-                          Télécharger
-                        </button>
-                      </td>
-                    </tr>
+              <div class="two-cols">
+                <div class="mini-list">
+                  <h3>Ajouter un jour férié</h3>
+                  <label><span>Date</span><input type="date" [ngModel]="holidayDate()" (ngModelChange)="holidayDate.set($event)" /></label>
+                  <label><span>Libellé</span><input [ngModel]="holidayLabel()" (ngModelChange)="holidayLabel.set($event)" /></label>
+                  <button class="secondary" type="button" (click)="saveHoliday()">Enregistrer</button>
+                </div>
+                <div class="mini-list">
+                  <h3>Rubriques actives</h3>
+                  @for (rubrique of rubriques(); track rubrique.id) {
+                    <div class="list-row">
+                      <span>{{ rubrique.code }} - {{ rubrique.label }}</span>
+                      <small>{{ rubrique.operation }}</small>
+                    </div>
                   } @empty {
-                    <tr>
-                      <td class="px-3 py-6 text-center text-slate-500" colspan="4">
-                        Aucun document archivé pour cette période.
-                      </td>
-                    </tr>
+                    <p class="empty">Aucune rubrique chargée.</p>
                   }
-                </tbody>
-              </table>
+                </div>
+              </div>
+
+              @if (latestCalculationRun()) {
+                <div class="summary-card">
+                  <strong>Dernier calcul: {{ latestCalculationRun()?.status }}</strong>
+                  <span>{{ latestCalculationRun()?.summary?.lines }} ligne(s), {{ latestCalculationRun()?.summary?.employees }} employé(s).</span>
+                </div>
+              }
+            }
+
+            @case ('export') {
+              <div class="panel-title">
+                <div>
+                  <p class="eyebrow">Export ERP</p>
+                  <h2>Générer le fichier mensuel</h2>
+                </div>
+                <button class="primary" type="button" [disabled]="exportLoading()" (click)="createPayrollExport()">Générer export</button>
+              </div>
+
+              @if (exportError()) {
+                <p class="alert error">{{ exportError() }}</p>
+              }
+              @if (exportSuccess()) {
+                <p class="alert success">{{ exportSuccess() }}</p>
+              }
+
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Fichier</th>
+                      <th>Période</th>
+                      <th>Lignes</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (payrollExport of payrollExports(); track payrollExport.id) {
+                      <tr>
+                        <td>{{ payrollExport.fileName }}</td>
+                        <td>{{ payrollExport.period }}</td>
+                        <td>{{ payrollExport.summary.lines }}</td>
+                        <td><button class="secondary small" type="button" (click)="downloadDocument(payrollExport.documentFile)">Télécharger</button></td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="4">Aucun export généré.</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+
+            @case ('imports') {
+              <div class="panel-title">
+                <div>
+                  <p class="eyebrow">Imports mensuels</p>
+                  <h2>Employés et pointeuse</h2>
+                </div>
+              </div>
+
+              <div class="two-cols">
+                <section class="mini-list">
+                  <h3>Liste des employés</h3>
+                  <label><span>Période</span><input type="month" [ngModel]="employeeImportPeriod()" (ngModelChange)="employeeImportPeriod.set($event)" /></label>
+                  <input type="file" accept=".xlsx,.xls,.csv" (change)="onEmployeeFileSelected($event)" />
+                  <div class="actions">
+                    <button class="secondary" type="button" [disabled]="employeeImportLoading()" (click)="previewEmployeeImport()">Prévisualiser</button>
+                    <button class="primary" type="button" [disabled]="employeeImportLoading() || !employeeImport()" (click)="confirmEmployeeImport()">Confirmer</button>
+                  </div>
+                  @if (employeeError()) {
+                    <p class="alert error">{{ employeeError() }}</p>
+                  }
+                  @if (employeeSuccess()) {
+                    <p class="alert success">{{ employeeSuccess() }}</p>
+                  }
+                  @if (employeeImport(); as preview) {
+                    <p class="muted">Total {{ preview.summary.total }} - nouveaux {{ preview.summary.NEW }} - MAJ {{ preview.summary.UPDATE }} - invalides {{ preview.summary.INVALID }}</p>
+                  }
+                </section>
+
+                <section class="mini-list">
+                  <h3>Rapport pointeuse</h3>
+                  <label><span>Période</span><input type="month" [ngModel]="timeClockPeriod()" (ngModelChange)="timeClockPeriod.set($event)" /></label>
+                  <input type="file" accept=".xlsx,.xls,.csv" (change)="onTimeClockFileSelected($event)" />
+                  <div class="actions">
+                    <button class="primary" type="button" [disabled]="timeClockLoading()" (click)="importTimeClockReport()">Importer</button>
+                    <button class="secondary" type="button" (click)="loadTimeClockImports()">Actualiser</button>
+                  </div>
+                  @if (timeClockError()) {
+                    <p class="alert error">{{ timeClockError() }}</p>
+                  }
+                  @if (timeClockSuccess()) {
+                    <p class="alert success">{{ timeClockSuccess() }}</p>
+                  }
+                  @if (timeClockImport()) {
+                    <p class="muted">Dernier import: {{ timeClockImport()?.summary?.valid }} valide(s), {{ timeClockImport()?.summary?.invalid }} erreur(s).</p>
+                  }
+                </section>
+              </div>
+            }
+
+            @case ('documents') {
+              <div class="panel-title">
+                <div>
+                  <p class="eyebrow">Documents</p>
+                  <h2>Archivage Cloudinary</h2>
+                </div>
+                <button class="secondary" type="button" (click)="loadDocuments()">Actualiser</button>
+              </div>
+
+              <div class="document-upload">
+                <label><span>Type</span>
+                  <select [ngModel]="documentType()" (ngModelChange)="documentType.set($event)">
+                    @for (type of documentTypes; track type.value) {
+                      <option [value]="type.value">{{ type.label }}</option>
+                    }
+                  </select>
+                </label>
+                <input type="file" (change)="onDocumentFileSelected($event)" />
+                <button class="primary" type="button" [disabled]="documentLoading()" (click)="uploadDocument()">Archiver</button>
+              </div>
+
+              @if (documentError()) {
+                <p class="alert error">{{ documentError() }}</p>
+              }
+              @if (documentSuccess()) {
+                <p class="alert success">{{ documentSuccess() }}</p>
+              }
+
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Nom</th>
+                      <th>Type</th>
+                      <th>Période</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (documentFile of documents(); track documentFile.id) {
+                      <tr>
+                        <td>{{ documentFile.originalName }}</td>
+                        <td>{{ documentFile.type }}</td>
+                        <td>{{ documentFile.period }}</td>
+                        <td><button class="secondary small" type="button" (click)="downloadDocument(documentFile)">Télécharger</button></td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="4">Aucun document archivé.</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+
+            @case ('audit') {
+              <div class="panel-title">
+                <div>
+                  <p class="eyebrow">Audit</p>
+                  <h2>Traçabilité</h2>
+                </div>
+                <button class="secondary" type="button" (click)="loadAuditLogs()">Actualiser</button>
+              </div>
+
+              @if (auditError()) {
+                <p class="alert error">{{ auditError() }}</p>
+              }
+
+              <div class="mini-list">
+                @for (log of auditLogs(); track log.id) {
+                  <div class="list-row">
+                    <span>{{ log.action }}</span>
+                    <small>{{ log.entityType }} - {{ log.createdAt | date:'short' }}</small>
+                  </div>
+                } @empty {
+                  <p class="empty">Aucune trace chargée.</p>
+                }
+              </div>
+            }
+          }
+        </article>
+
+        <aside class="panel side-panel">
+          <h2>Résumé rapide</h2>
+          <div class="mini-list">
+            <div class="list-row">
+              <span>Scan</span>
+              <small>{{ scanSession()?.status || 'Aucune session' }}</small>
+            </div>
+            <div class="list-row">
+              <span>OCR</span>
+              <small>{{ ocrJobs().length }} traitement(s)</small>
+            </div>
+            <div class="list-row">
+              <span>Anomalies validation</span>
+              <small>{{ blockedEntriesCount() }} bloquée(s)</small>
+            </div>
+            <div class="list-row">
+              <span>Calcul</span>
+              <small>{{ latestCalculationRun()?.status || 'Non lancé' }}</small>
+            </div>
+            <div class="list-row">
+              <span>Export</span>
+              <small>{{ latestPayrollExport()?.fileName || 'Non généré' }}</small>
             </div>
           </div>
 
-          <div class="mt-5 rounded-xl border border-slate-200 p-4">
-            <div class="mb-3 flex items-center justify-between">
-              <p class="font-medium">Liste des employés</p>
-              <button class="text-sm font-medium text-cyan-700" type="button" (click)="loadEmployees()">Actualiser</button>
-            </div>
-
-            <div class="max-h-64 overflow-auto rounded-lg border border-slate-200">
-              <table class="w-full text-left text-sm">
-                <thead class="bg-slate-50 text-slate-500">
-                  <tr>
-                    <th class="px-3 py-2">Matricule</th>
-                    <th class="px-3 py-2">Nom</th>
-                    <th class="px-3 py-2">Poste</th>
-                    <th class="px-3 py-2">Statut</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (employee of employees(); track employee.id) {
-                    <tr class="border-t border-slate-100">
-                      <td class="px-3 py-2">{{ employee.matricule }}</td>
-                      <td class="px-3 py-2">{{ employee.fullName }}</td>
-                      <td class="px-3 py-2">{{ employee.jobTitle || '-' }}</td>
-                      <td class="px-3 py-2">
-                        <span class="rounded-full px-2 py-1 text-xs" [class.bg-emerald-50]="employee.isActive" [class.text-emerald-700]="employee.isActive" [class.bg-slate-100]="!employee.isActive" [class.text-slate-600]="!employee.isActive">
-                          {{ employee.isActive ? 'Actif' : 'Inactif' }}
-                        </span>
-                      </td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td class="px-3 py-6 text-center text-slate-500" colspan="4">
-                        Aucun employé importé pour le moment.
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </div>
-        }
+          <button class="secondary full" type="button" (click)="setActiveView('documents')">Voir documents</button>
+          <button class="secondary full" type="button" (click)="setActiveView('audit')">Voir audit</button>
+        </aside>
       </section>
-    </div>
-  </section>
-  }
-</main>
+    </section>
+  </main>
+}
