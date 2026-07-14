@@ -214,38 +214,6 @@ export class App implements OnInit {
     return this.validationEntries().filter((entry) => entry.status === 'BLOCKED').length;
   }
 
-  workflowProgress() {
-    const steps = [
-      this.employees().length > 0,
-      this.timeSheetDocuments().length > 0 || (this.scanSession()?.photos?.length ?? 0) > 0,
-      this.completedOcrJobsCount() > 0,
-      this.validatedEntriesCount() > 0,
-      Boolean(this.latestCalculationRun()),
-      Boolean(this.latestPayrollExport()),
-    ];
-
-    return Math.round((steps.filter(Boolean).length / steps.length) * 100);
-  }
-
-  viewStatus(view: DashboardView) {
-    switch (view) {
-      case 'scan':
-        return this.timeSheetDocuments().length > 0 || (this.scanSession()?.photos?.length ?? 0) > 0 ? 'done' : 'ready';
-      case 'ocr':
-        return this.completedOcrJobsCount() > 0 ? 'done' : this.ocrJobs().length > 0 ? 'ready' : 'pending';
-      case 'validation':
-        return this.validatedEntriesCount() > 0 ? 'done' : this.validationEntries().length > 0 ? 'ready' : 'pending';
-      case 'calculation':
-        return this.latestCalculationRun() ? 'done' : 'pending';
-      case 'export':
-        return this.latestPayrollExport() ? 'done' : 'pending';
-      case 'imports':
-        return this.employees().length > 0 && this.timeClockImports().length > 0 ? 'done' : 'ready';
-      default:
-        return 'ready';
-    }
-  }
-
   loadOcrJobs() {
     this.ocrService.listJobs({ period: this.documentPeriod() }).subscribe({
       next: (jobs) => this.ocrJobs.set(jobs),

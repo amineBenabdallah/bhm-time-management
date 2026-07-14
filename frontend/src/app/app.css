@@ -236,7 +236,6 @@ h3 {
 
 .stat,
 .panel,
-.workflow,
 .login-card,
 .mobile-card {
   border: 1px solid var(--line);
@@ -260,12 +259,6 @@ h3 {
   font-size: 26px;
 }
 
-.workflow {
-  margin-bottom: 18px;
-  padding: 16px;
-}
-
-.workflow-head,
 .panel-title {
   display: flex;
   align-items: flex-start;
@@ -274,31 +267,6 @@ h3 {
   margin-bottom: 14px;
 }
 
-.progress-label {
-  border-radius: 999px;
-  background: var(--green-soft);
-  color: var(--green);
-  padding: 6px 10px;
-  font-size: 13px;
-  font-weight: 800;
-}
-
-.scan-line {
-  height: 7px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #e7edf5;
-}
-
-.scan-line span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--blue), #20a982);
-  transition: width .2s ease;
-}
-
-.workflow-grid,
 .intake-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(160px, 1fr));
@@ -306,7 +274,6 @@ h3 {
   margin-top: 14px;
 }
 
-.workflow-card,
 .intake-card {
   position: relative;
   display: grid;
@@ -321,7 +288,6 @@ h3 {
   text-align: left;
 }
 
-.workflow-card::before,
 .intake-card::before {
   position: absolute;
   inset: 0 auto 0 0;
@@ -330,34 +296,15 @@ h3 {
   content: "";
 }
 
-.workflow-card.done::before,
 .intake-card.done::before {
   background: var(--green);
 }
 
-.workflow-card.done,
 .intake-card.done {
   background: var(--green-soft);
   border-color: #bfe8d6;
 }
 
-.workflow-card span {
-  display: grid;
-  width: 26px;
-  height: 26px;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--blue-soft);
-  color: var(--blue);
-  font-weight: 800;
-}
-
-.workflow-card.done span {
-  background: #fff;
-  color: var(--green);
-}
-
-.workflow-card small,
 .intake-card span {
   color: var(--muted);
 }
@@ -663,7 +610,6 @@ h3 {
 
   .nav,
   .stats,
-  .workflow-grid,
   .intake-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -684,7 +630,6 @@ h3 {
   }
 
   .topbar,
-  .workflow-head,
   .panel-title {
     display: grid;
   }
@@ -693,7 +638,6 @@ h3 {
   .two-cols,
   .qr-layout,
   .stats,
-  .workflow-grid,
   .intake-grid,
   .login-shell {
     grid-template-columns: 1fr;
