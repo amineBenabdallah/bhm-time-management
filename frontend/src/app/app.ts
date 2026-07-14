@@ -7,6 +7,8 @@ import { DocumentFile, DocumentType } from './core/documents/documents.models';
 import { DocumentsService } from './core/documents/documents.service';
 import { Employee, EmployeeImport } from './core/employees/employees.models';
 import { EmployeesService } from './core/employees/employees.service';
+import { ScanSession } from './core/scan/scan.models';
+import { ScanService } from './core/scan/scan.service';
 
 @Component({
   selector: 'app-root',
@@ -23,15 +25,23 @@ export class App implements OnInit {
   protected readonly employeeSuccess = signal('');
   protected readonly documentError = signal('');
   protected readonly documentSuccess = signal('');
+  protected readonly scanError = signal('');
+  protected readonly scanSuccess = signal('');
   protected readonly loading = signal(false);
   protected readonly employeeImportLoading = signal(false);
   protected readonly documentLoading = signal(false);
+  protected readonly scanLoading = signal(false);
   protected readonly user = signal<AuthUser | null>(null);
   protected readonly documents = signal<DocumentFile[]>([]);
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeImport = signal<EmployeeImport | null>(null);
   protected readonly employeeFile = signal<File | null>(null);
   protected readonly documentFile = signal<File | null>(null);
+  protected readonly scanSession = signal<ScanSession | null>(null);
+  protected readonly mobileScanSession = signal<ScanSession | null>(null);
+  protected readonly mobileScanToken = signal<string | null>(null);
+  protected readonly scanPhotos = signal<{ file: File; previewUrl: string }[]>([]);
+  protected readonly scanPeriod = signal(this.currentPeriod());
   protected readonly employeeImportPeriod = signal(this.currentPeriod());
   protected readonly documentPeriod = signal(this.currentPeriod());
   protected readonly documentType = signal<DocumentType>('TIME_SHEET_SCAN');
@@ -47,9 +57,17 @@ export class App implements OnInit {
     private readonly authService: AuthService,
     private readonly documentsService: DocumentsService,
     private readonly employeesService: EmployeesService,
+    private readonly scanService: ScanService,
   ) {}
 
   ngOnInit() {
+    const scanToken = new URLSearchParams(window.location.search).get('scanToken');
+    if (scanToken) {
+      this.mobileScanToken.set(scanToken);
+      this.loadMobileScanSession(scanToken);
+      return;
+    }
+
     if (!this.authService.getToken()) {
       return;
     }
@@ -89,6 +107,87 @@ export class App implements OnInit {
     this.documents.set([]);
     this.employees.set([]);
     this.employeeImport.set(null);
+    this.scanSession.set(null);
+  }
+
+  createScanSession() {
+    this.scanLoading.set(true);
+    this.scanError.set('');
+    this.scanSuccess.set('');
+
+    this.scanService.createSession(this.scanPeriod()).subscribe({
+      next: (session) => {
+        this.scanSession.set(session);
+        this.scanLoading.set(false);
+      },
+      error: () => {
+        this.scanError.set('Impossible de créer la session de scan.');
+        this.scanLoading.set(false);
+      },
+    });
+  }
+
+  loadMobileScanSession(token: string) {
+    this.scanLoading.set(true);
+    this.scanService.getSession(token).subscribe({
+      next: (session) => {
+        this.mobileScanSession.set(session);
+        this.scanLoading.set(false);
+      },
+      error: () => {
+        this.scanError.set('Session de scan introuvable ou expirée.');
+        this.scanLoading.set(false);
+      },
+    });
+  }
+
+  onScanPhotosSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+    const nextPhotos = files.map((file) => ({
+      file,
+      previewUrl: window.URL.createObjectURL(file),
+    }));
+
+    this.scanPhotos.set([...this.scanPhotos(), ...nextPhotos]);
+    this.scanError.set('');
+    this.scanSuccess.set('');
+    input.value = '';
+  }
+
+  removeScanPhoto(index: number) {
+    const photos = [...this.scanPhotos()];
+    const [removed] = photos.splice(index, 1);
+    if (removed) {
+      window.URL.revokeObjectURL(removed.previewUrl);
+    }
+    this.scanPhotos.set(photos);
+  }
+
+  uploadScanPhotos() {
+    const token = this.mobileScanToken();
+    const photos = this.scanPhotos();
+    if (!token || photos.length === 0) {
+      this.scanError.set('Ajouter au moins une photo avant envoi.');
+      return;
+    }
+
+    this.scanLoading.set(true);
+    this.scanError.set('');
+
+    this.scanService.uploadPhotos(token, photos.map((photo) => photo.file)).subscribe({
+      next: (session) => {
+        this.mobileScanSession.set(session);
+        photos.forEach((photo) => window.URL.revokeObjectURL(photo.previewUrl));
+        this.scanPhotos.set([]);
+        this.scanSuccess.set('Photos envoyées avec succès.');
+        this.scanLoading.set(false);
+      },
+      error: () => {
+        this.scanError.set('Envoi impossible. Vérifier la connexion ou recommencer.');
+        this.scanLoading.set(false);
+      },
+    });
   }
 
   onDocumentFileSelected(event: Event) {

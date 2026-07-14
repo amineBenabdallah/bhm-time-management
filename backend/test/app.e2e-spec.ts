@@ -146,4 +146,42 @@ describe('AppController (e2e)', () => {
         expect(text).toBe(content);
       });
   });
+
+  it('/scan-sessions create QR session and upload photo batch', async () => {
+    const loginResponse = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({
+        email: 'amine.benabdallah017@gmail.com',
+        password: 'Admin@123456',
+      })
+      .expect(201);
+    const token = loginResponse.body.accessToken as string;
+
+    const sessionResponse = await request(app.getHttpServer())
+      .post('/scan-sessions')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ period: '2026-07' })
+      .expect(201);
+
+    expect(sessionResponse.body.token).toBeDefined();
+    expect(sessionResponse.body.mobileUrl).toContain('scanToken=');
+    expect(sessionResponse.body.qrCodeDataUrl).toContain('data:image/png;base64');
+
+    await request(app.getHttpServer())
+      .post(`/scan-sessions/${sessionResponse.body.token}/photos`)
+      .attach('photos', Buffer.from('fake-image-one'), {
+        filename: 'scan-1.jpg',
+        contentType: 'image/jpeg',
+      })
+      .attach('photos', Buffer.from('fake-image-two'), {
+        filename: 'scan-2.jpg',
+        contentType: 'image/jpeg',
+      })
+      .expect(201)
+      .expect(({ body }) => {
+        expect(body.status).toBe('COMPLETED');
+        expect(body.photos).toHaveLength(2);
+        expect(body.photos[0].documentFile.type).toBe('TIME_SHEET_SCAN');
+      });
+  });
 });

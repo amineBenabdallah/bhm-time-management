@@ -9,5 +9,6 @@ import { DocumentsService } from './documents.service';
   imports: [AuthModule, PrismaModule],
   controllers: [DocumentsController],
   providers: [DocumentsService, DocumentStorageService],
+  exports: [DocumentStorageService],
 })
 export class DocumentsModule {}

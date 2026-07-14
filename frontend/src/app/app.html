@@ -1,4 +1,72 @@
 <main class="min-h-screen bg-slate-950 text-slate-100">
+  @if (mobileScanToken()) {
+    <section class="mx-auto flex min-h-screen w-full max-w-xl items-center px-5 py-8">
+      <div class="w-full rounded-2xl bg-white p-5 text-slate-950 shadow-2xl shadow-cyan-950/40">
+        <div class="mb-5">
+          <p class="text-sm font-medium text-cyan-700">Scan mobile BHM</p>
+          <h1 class="mt-1 text-2xl font-semibold">Ajouter les feuilles horaires</h1>
+          <p class="mt-2 text-sm text-slate-500">
+            Session {{ mobileScanSession()?.period || '-' }} - {{ mobileScanSession()?.status || 'chargement' }}
+          </p>
+        </div>
+
+        @if (scanError()) {
+          <p class="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ scanError() }}</p>
+        }
+
+        @if (scanSuccess()) {
+          <p class="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{{ scanSuccess() }}</p>
+        }
+
+        @if (mobileScanSession()?.status === 'COMPLETED') {
+          <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-800">
+            <p class="font-medium">Scan terminé</p>
+            <p class="mt-1 text-sm">{{ mobileScanSession()?.photos?.length || 0 }} photo(s) reçue(s).</p>
+          </div>
+        } @else if (mobileScanSession()?.status === 'EXPIRED') {
+          <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">
+            <p class="font-medium">Session expirée</p>
+            <p class="mt-1 text-sm">Créer une nouvelle session depuis le dashboard RH.</p>
+          </div>
+        } @else {
+          <label class="block rounded-xl border border-dashed border-cyan-300 bg-cyan-50 p-4 text-center">
+            <span class="font-medium text-cyan-900">Prendre ou importer des photos</span>
+            <span class="mt-1 block text-sm text-cyan-800">Vous pouvez ajouter plusieurs photos avant l'envoi.</span>
+            <input
+              class="hidden"
+              type="file"
+              accept="image/*"
+              capture="environment"
+              multiple
+              (change)="onScanPhotosSelected($event)"
+            />
+          </label>
+
+          @if (scanPhotos().length > 0) {
+            <div class="mt-4 grid grid-cols-2 gap-3">
+              @for (photo of scanPhotos(); track photo.previewUrl; let index = $index) {
+                <div class="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                  <img class="h-40 w-full object-cover" [src]="photo.previewUrl" alt="Photo scannée" />
+                  <button class="w-full px-3 py-2 text-sm font-medium text-red-700" type="button" (click)="removeScanPhoto(index)">
+                    Supprimer
+                  </button>
+                </div>
+              }
+            </div>
+          }
+
+          <button
+            class="mt-4 w-full rounded-lg bg-cyan-700 px-4 py-3 font-medium text-white transition hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-60"
+            type="button"
+            [disabled]="scanLoading() || scanPhotos().length === 0"
+            (click)="uploadScanPhotos()"
+          >
+            {{ scanLoading() ? 'Envoi...' : 'Envoyer les photos' }}
+          </button>
+        }
+      </div>
+    </section>
+  } @else {
   <section class="mx-auto flex min-h-screen w-full max-w-7xl items-center px-5 py-8">
     <div class="grid w-full gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
       <div class="space-y-6">
@@ -101,6 +169,49 @@
               <p class="font-medium">Documents archivés</p>
               <p class="mt-1 text-sm text-slate-500">{{ documents().length }} pour la période.</p>
             </div>
+          </div>
+
+          <div class="mt-5 rounded-xl border border-slate-200 p-4">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p class="font-medium">Scan mobile par QR code</p>
+                <p class="text-sm text-slate-500">Créer une session, scanner le QR avec le téléphone RH, envoyer plusieurs photos.</p>
+              </div>
+              <button
+                class="rounded-lg bg-cyan-700 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-cyan-800 disabled:opacity-60"
+                type="button"
+                [disabled]="scanLoading()"
+                (click)="createScanSession()"
+              >
+                {{ scanLoading() ? 'Création...' : 'Créer QR scan' }}
+              </button>
+            </div>
+
+            <label class="mb-3 block max-w-48">
+              <span class="text-sm font-medium text-slate-700">Période scan</span>
+              <input
+                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
+                name="scanPeriod"
+                type="month"
+                [ngModel]="scanPeriod()"
+                (ngModelChange)="scanPeriod.set($event)"
+              />
+            </label>
+
+            @if (scanError()) {
+              <p class="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ scanError() }}</p>
+            }
+
+            @if (scanSession()) {
+              <div class="grid gap-4 sm:grid-cols-[180px_1fr] sm:items-center">
+                <img class="h-44 w-44 rounded-xl border border-slate-200 bg-white p-2" [src]="scanSession()?.qrCodeDataUrl" alt="QR code scan mobile" />
+                <div>
+                  <p class="font-medium">Session {{ scanSession()?.status }}</p>
+                  <p class="mt-1 break-all text-sm text-slate-500">{{ scanSession()?.mobileUrl }}</p>
+                  <p class="mt-2 text-sm text-slate-500">Photos reçues: {{ scanSession()?.photos?.length || 0 }}</p>
+                </div>
+              </div>
+            }
           </div>
 
           <div class="mt-5 rounded-xl border border-slate-200 p-4">
@@ -343,4 +454,5 @@
       </section>
     </div>
   </section>
+  }
 </main>

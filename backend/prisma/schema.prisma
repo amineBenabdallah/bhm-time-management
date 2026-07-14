@@ -44,6 +44,12 @@ enum StorageProvider {
   CLOUDINARY
 }
 
+enum ScanSessionStatus {
+  OPEN
+  COMPLETED
+  EXPIRED
+}
+
 model User {
   id                       String           @id @default(uuid())
   email                    String           @unique
@@ -57,6 +63,7 @@ model User {
   createdEmployeeImports   EmployeeImport[] @relation("CreatedEmployeeImports")
   confirmedEmployeeImports EmployeeImport[] @relation("ConfirmedEmployeeImports")
   uploadedDocuments        DocumentFile[]   @relation("UploadedDocuments")
+  scanSessions             ScanSession[]    @relation("CreatedScanSessions")
 
   @@index([role])
   @@index([isActive])
@@ -76,11 +83,44 @@ model DocumentFile {
   uploadedById    String
   uploadedAt      DateTime        @default(now())
   uploadedBy      User            @relation("UploadedDocuments", fields: [uploadedById], references: [id])
+  scanPhotos      ScanPhoto[]
 
   @@index([type])
   @@index([period])
   @@index([uploadedById])
   @@index([uploadedAt])
+}
+
+model ScanSession {
+  id          String            @id @default(uuid())
+  token       String            @unique
+  period      String
+  status      ScanSessionStatus @default(OPEN)
+  createdById String
+  createdAt   DateTime          @default(now())
+  expiresAt   DateTime
+  completedAt DateTime?
+  createdBy   User              @relation("CreatedScanSessions", fields: [createdById], references: [id])
+  photos      ScanPhoto[]
+
+  @@index([period])
+  @@index([status])
+  @@index([createdById])
+  @@index([expiresAt])
+}
+
+model ScanPhoto {
+  id            String       @id @default(uuid())
+  sessionId     String
+  documentFileId String
+  orderIndex    Int
+  uploadedAt    DateTime     @default(now())
+  session       ScanSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  documentFile  DocumentFile @relation(fields: [documentFileId], references: [id])
+
+  @@index([sessionId])
+  @@index([documentFileId])
+  @@index([orderIndex])
 }
 
 model Employee {
