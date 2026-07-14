@@ -9,6 +9,7 @@ jest.setTimeout(30000);
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
+  let mockedOcrText = 'PNT-001 13/07/2026 08:00 17:00';
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -20,9 +21,9 @@ describe('AppController (e2e)', () => {
         processDocument: async () => ({
           processorName:
             'projects/test-project/locations/eu/processors/test-processor',
-          text: 'PNT-001 13/07/2026 08:00 17:00',
+          text: mockedOcrText,
           document: {
-            text: 'PNT-001 13/07/2026 08:00 17:00',
+            text: mockedOcrText,
             pages: [{}],
           },
         }),
@@ -263,7 +264,11 @@ describe('AppController (e2e)', () => {
       })
       .expect(201);
     const token = loginResponse.body.accessToken as string;
-    const matricule = 'PNT-001';
+    const suffix = Date.now();
+    const year = 2090 + (suffix % 100);
+    const period = `${year}-07`;
+    const matricule = `OCR-${suffix % 100000000}`;
+    mockedOcrText = `${matricule} 13/07/${year} 08:00 17:00`;
     const employeeCsv = [
       'matricule;nom;prenom;poste;service',
       `${matricule};Benali;Nadia;RH;Administration`,
@@ -272,7 +277,7 @@ describe('AppController (e2e)', () => {
     const employeeImportResponse = await request(app.getHttpServer())
       .post('/employees/imports')
       .set('Authorization', `Bearer ${token}`)
-      .field('period', '2026-07')
+      .field('period', period)
       .attach('file', Buffer.from(employeeCsv), {
         filename: 'employees-ocr.csv',
         contentType: 'text/csv',
@@ -287,7 +292,7 @@ describe('AppController (e2e)', () => {
     const uploadResponse = await request(app.getHttpServer())
       .post('/documents')
       .set('Authorization', `Bearer ${token}`)
-      .field('period', '2026-07')
+      .field('period', period)
       .field('type', 'TIME_SHEET_SCAN')
       .attach('file', Buffer.from('fake-jpeg-content'), {
         filename: 'feuille-horaire.jpg',
@@ -302,7 +307,7 @@ describe('AppController (e2e)', () => {
       .expect(201)
       .expect(({ body }) => {
         expect(body.status).toBe('COMPLETED');
-        expect(body.rawText).toContain('PNT-001');
+        expect(body.rawText).toContain(matricule);
         expect(body.summary.candidateRows).toBe(1);
         expect(body.rows).toHaveLength(1);
         expect(body.rows[0].workedMinutes).toBe(540);
@@ -329,5 +334,33 @@ describe('AppController (e2e)', () => {
         expect(body.status).toBe('VALIDATED');
         expect(body.validatedBy.email).toBe('amine.benabdallah017@gmail.com');
       });
+
+    await request(app.getHttpServer())
+      .post('/calculations/holidays')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ date: `${year}-07-13`, label: 'Jour férié test' })
+      .expect(201);
+
+    const calculationResponse = await request(app.getHttpServer())
+      .post('/calculations/run')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ period })
+      .expect(201);
+
+    const employeeLines = calculationResponse.body.lines.filter(
+      (line: { employee: { matricule: string } }) =>
+        line.employee.matricule === matricule,
+    );
+    const workedLine = employeeLines.find(
+      (line: { rubrique: { code: string } }) =>
+        line.rubrique.code === 'HEURES_TRAVAILLEES',
+    );
+    const holidayLine = employeeLines.find(
+      (line: { rubrique: { code: string } }) =>
+        line.rubrique.code === 'HEURES_FERIE_TRAVAILLEES',
+    );
+
+    expect(workedLine.valueNumber).toBe('9');
+    expect(holidayLine.valueNumber).toBe('9');
   });
 });

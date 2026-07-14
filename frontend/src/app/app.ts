@@ -3,6 +3,8 @@ import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthUser } from './core/auth/auth.models';
 import { AuthService } from './core/auth/auth.service';
+import { CalculationRun, Holiday, PayrollRubrique } from './core/calculations/calculations.models';
+import { CalculationsService } from './core/calculations/calculations.service';
 import { DocumentFile, DocumentType } from './core/documents/documents.models';
 import { DocumentsService } from './core/documents/documents.service';
 import { Employee, EmployeeImport } from './core/employees/employees.models';
@@ -39,6 +41,8 @@ export class App implements OnInit {
   protected readonly ocrSuccess = signal('');
   protected readonly validationError = signal('');
   protected readonly validationSuccess = signal('');
+  protected readonly calculationError = signal('');
+  protected readonly calculationSuccess = signal('');
   protected readonly loading = signal(false);
   protected readonly employeeImportLoading = signal(false);
   protected readonly documentLoading = signal(false);
@@ -46,6 +50,7 @@ export class App implements OnInit {
   protected readonly timeClockLoading = signal(false);
   protected readonly ocrLoading = signal(false);
   protected readonly validationLoading = signal(false);
+  protected readonly calculationLoading = signal(false);
   protected readonly user = signal<AuthUser | null>(null);
   protected readonly documents = signal<DocumentFile[]>([]);
   protected readonly employees = signal<Employee[]>([]);
@@ -62,10 +67,16 @@ export class App implements OnInit {
   protected readonly ocrJobs = signal<OcrJob[]>([]);
   protected readonly latestOcrJob = signal<OcrJob | null>(null);
   protected readonly validationEntries = signal<ValidatedTimeEntry[]>([]);
+  protected readonly calculationRuns = signal<CalculationRun[]>([]);
+  protected readonly latestCalculationRun = signal<CalculationRun | null>(null);
+  protected readonly rubriques = signal<PayrollRubrique[]>([]);
+  protected readonly holidays = signal<Holiday[]>([]);
   protected readonly scanPeriod = signal(this.currentPeriod());
   protected readonly timeClockPeriod = signal(this.currentPeriod());
   protected readonly employeeImportPeriod = signal(this.currentPeriod());
   protected readonly documentPeriod = signal(this.currentPeriod());
+  protected readonly holidayDate = signal(`${this.currentPeriod()}-01`);
+  protected readonly holidayLabel = signal('Jour férié');
   protected readonly documentType = signal<DocumentType>('TIME_SHEET_SCAN');
   protected readonly documentTypes: { value: DocumentType; label: string }[] = [
     { value: 'TIME_SHEET_SCAN', label: 'Feuille horaire scannée' },
@@ -77,6 +88,7 @@ export class App implements OnInit {
 
   constructor(
     private readonly authService: AuthService,
+    private readonly calculationsService: CalculationsService,
     private readonly documentsService: DocumentsService,
     private readonly employeesService: EmployeesService,
     private readonly ocrService: OcrService,
@@ -140,6 +152,10 @@ export class App implements OnInit {
     this.ocrJobs.set([]);
     this.latestOcrJob.set(null);
     this.validationEntries.set([]);
+    this.calculationRuns.set([]);
+    this.latestCalculationRun.set(null);
+    this.rubriques.set([]);
+    this.holidays.set([]);
   }
 
   loadOcrJobs() {
@@ -259,6 +275,63 @@ export class App implements OnInit {
       error: () => {
         this.validationError.set('Validation globale impossible: il reste des erreurs.');
         this.validationLoading.set(false);
+      },
+    });
+  }
+
+  loadCalculationData() {
+    const year = this.documentPeriod().slice(0, 4);
+
+    this.calculationsService.listRubriques().subscribe({
+      next: (rubriques) => this.rubriques.set(rubriques),
+      error: () => this.calculationError.set('Impossible de charger les rubriques.'),
+    });
+    this.calculationsService.listRuns(this.documentPeriod()).subscribe({
+      next: (runs) => {
+        this.calculationRuns.set(runs);
+        this.latestCalculationRun.set(runs[0] ?? null);
+      },
+      error: () => this.calculationError.set('Impossible de charger les calculs.'),
+    });
+    this.calculationsService.listHolidays(year).subscribe({
+      next: (holidays) => this.holidays.set(holidays),
+      error: () => this.calculationError.set('Impossible de charger les jours fériés.'),
+    });
+  }
+
+  saveHoliday() {
+    this.calculationLoading.set(true);
+    this.calculationError.set('');
+    this.calculationSuccess.set('');
+
+    this.calculationsService.saveHoliday(this.holidayDate(), this.holidayLabel()).subscribe({
+      next: () => {
+        this.calculationSuccess.set('Jour férié enregistré.');
+        this.calculationLoading.set(false);
+        this.loadCalculationData();
+      },
+      error: () => {
+        this.calculationError.set('Enregistrement du jour férié impossible.');
+        this.calculationLoading.set(false);
+      },
+    });
+  }
+
+  runCalculation() {
+    this.calculationLoading.set(true);
+    this.calculationError.set('');
+    this.calculationSuccess.set('');
+
+    this.calculationsService.runCalculation(this.documentPeriod()).subscribe({
+      next: (run) => {
+        this.latestCalculationRun.set(run);
+        this.calculationSuccess.set('Calcul métier terminé.');
+        this.calculationLoading.set(false);
+        this.loadCalculationData();
+      },
+      error: () => {
+        this.calculationError.set('Calcul impossible: vérifier que les lignes sont validées.');
+        this.calculationLoading.set(false);
       },
     });
   }
@@ -395,6 +468,7 @@ export class App implements OnInit {
         this.documents.set(documents);
         this.loadOcrJobs();
         this.loadValidationEntries();
+        this.loadCalculationData();
       },
       error: () => this.documentError.set('Impossible de charger les documents.'),
     });
@@ -457,6 +531,10 @@ export class App implements OnInit {
     };
 
     return labels[code] ?? code;
+  }
+
+  latestCalculationLines() {
+    return this.latestCalculationRun()?.lines ?? [];
   }
 
   private replaceValidationEntry(entry: ValidatedTimeEntry) {

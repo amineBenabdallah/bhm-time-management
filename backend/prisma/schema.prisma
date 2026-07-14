@@ -68,6 +68,28 @@ enum ValidationStatus {
   BLOCKED
 }
 
+enum CalculationRunStatus {
+  COMPLETED
+  FAILED
+}
+
+enum RubriqueValueType {
+  HOURS
+  DAYS
+  AMOUNT
+  COUNT
+}
+
+enum RubriqueOperation {
+  SUM_WORKED_MINUTES
+  NORMAL_HOURS
+  OVERTIME_HOURS
+  ABSENCE_HOURS
+  SHORTFALL_HOURS
+  HOLIDAY_WORKED_HOURS
+  FIXED_ZERO
+}
+
 model User {
   id                       String           @id @default(uuid())
   email                    String           @unique
@@ -85,6 +107,7 @@ model User {
   timeClockImports         TimeClockImport[] @relation("CreatedTimeClockImports")
   createdOcrJobs           OcrJob[]         @relation("CreatedOcrJobs")
   validatedTimeEntries     ValidatedTimeEntry[] @relation("ValidatedTimeEntries")
+  calculationRuns          CalculationRun[] @relation("CreatedCalculationRuns")
 
   @@index([role])
   @@index([isActive])
@@ -181,6 +204,7 @@ model Employee {
   timeClockRows  TimeClockEntry[]
   ocrRows        OcrExtractionRow[]
   validatedTimeEntries ValidatedTimeEntry[]
+  calculationLines CalculationLine[]
 
   @@index([fullName])
   @@index([isActive])
@@ -324,4 +348,69 @@ model ValidatedTimeEntry {
   @@index([matricule])
   @@index([workDate])
   @@index([validatedById])
+}
+
+model PayrollRubrique {
+  id          String             @id @default(uuid())
+  code        String             @unique
+  label       String
+  valueType   RubriqueValueType  @default(HOURS)
+  operation   RubriqueOperation
+  isActive    Boolean            @default(true)
+  sortOrder   Int                @default(0)
+  metadata    Json?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  lines       CalculationLine[]
+
+  @@index([isActive])
+  @@index([sortOrder])
+}
+
+model CalculationRun {
+  id            String               @id @default(uuid())
+  period        String
+  status        CalculationRunStatus @default(COMPLETED)
+  summary       Json
+  createdById   String
+  createdAt     DateTime             @default(now())
+  completedAt   DateTime?
+  createdBy     User                 @relation("CreatedCalculationRuns", fields: [createdById], references: [id])
+  lines         CalculationLine[]
+
+  @@index([period])
+  @@index([status])
+  @@index([createdById])
+  @@index([createdAt])
+}
+
+model CalculationLine {
+  id            String         @id @default(uuid())
+  runId         String
+  period        String
+  employeeId    String
+  rubriqueId    String
+  valueMinutes  Int?
+  valueNumber   Decimal       @db.Decimal(12, 2)
+  rawData       Json
+  createdAt     DateTime      @default(now())
+  run           CalculationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  employee      Employee       @relation(fields: [employeeId], references: [id])
+  rubrique      PayrollRubrique @relation(fields: [rubriqueId], references: [id])
+
+  @@unique([runId, employeeId, rubriqueId])
+  @@index([period])
+  @@index([employeeId])
+  @@index([rubriqueId])
+}
+
+model Holiday {
+  id        String   @id @default(uuid())
+  date      DateTime @unique
+  label     String
+  isPaid    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([date])
 }
