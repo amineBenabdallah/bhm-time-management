@@ -1,4 +1,5 @@
 import { ValidationStatus } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ValidationsService } from './validations.service';
 
@@ -27,13 +28,21 @@ describe('ValidationsService', () => {
         findUnique: jest.fn().mockResolvedValue(null),
       },
     } as unknown as PrismaService;
-    const service = new ValidationsService(prisma);
+    const audit = {
+      record: jest.fn().mockResolvedValue({ id: 'audit-id' }),
+    } as unknown as AuditService;
+    const service = new ValidationsService(prisma, audit);
 
     await expect(
       service.updateEntry('entry-id', {
         matricule: 'UNKNOWN',
         workDate: '2026-07-13',
         workedMinutes: 480,
+      }, {
+        id: 'user-id',
+        email: 'rh@bhm.local',
+        fullName: 'RH BHM',
+        role: 'RESPONSABLE_RH',
       }),
     ).resolves.toEqual({
       id: 'entry-id',
@@ -47,6 +56,12 @@ describe('ValidationsService', () => {
           status: ValidationStatus.BLOCKED,
           errors: ['EMPLOYEE_NOT_FOUND'],
         }),
+      }),
+    );
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'VALIDATION_ENTRY_UPDATED',
+        entityType: 'ValidatedTimeEntry',
       }),
     );
   });

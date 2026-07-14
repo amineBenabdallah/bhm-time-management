@@ -9,6 +9,7 @@ import {
   ValidationStatus,
   ValidatedTimeEntry,
 } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
 import { AuthenticatedUser } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateFromOcrDto } from './dto/create-from-ocr.dto';
@@ -19,7 +20,10 @@ type ValidationErrors = string[];
 
 @Injectable()
 export class ValidationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   listEntries(period?: string) {
     return this.prisma.validatedTimeEntry.findMany({
@@ -29,7 +33,7 @@ export class ValidationsService {
     });
   }
 
-  async createFromOcr(dto: CreateFromOcrDto) {
+  async createFromOcr(dto: CreateFromOcrDto, user: AuthenticatedUser) {
     const job = await this.prisma.ocrJob.findUnique({
       where: { id: dto.ocrJobId },
       include: {
@@ -88,13 +92,22 @@ export class ValidationsService {
       createdEntries.push(entry);
     }
 
+    await this.audit.record({
+      userId: user.id,
+      action: 'VALIDATION_PREPARED_FROM_OCR',
+      entityType: 'OcrJob',
+      entityId: job.id,
+      period: job.documentFile.period,
+      metadata: { created: createdEntries.length },
+    });
+
     return {
       created: createdEntries.length,
       entries: await this.listEntries(job.documentFile.period),
     };
   }
 
-  async updateEntry(id: string, dto: UpdateValidationEntryDto) {
+  async updateEntry(id: string, dto: UpdateValidationEntryDto, user: AuthenticatedUser) {
     const entry = await this.prisma.validatedTimeEntry.findUnique({
       where: { id },
     });
@@ -121,7 +134,7 @@ export class ValidationsService {
       isAbsence,
     });
 
-    return this.prisma.validatedTimeEntry.update({
+    const updated = await this.prisma.validatedTimeEntry.update({
       where: { id },
       data: {
         matricule,
@@ -139,6 +152,17 @@ export class ValidationsService {
       },
       include: this.entryInclude(),
     });
+
+    await this.audit.record({
+      userId: user.id,
+      action: 'VALIDATION_ENTRY_UPDATED',
+      entityType: 'ValidatedTimeEntry',
+      entityId: updated.id,
+      period: updated.period,
+      metadata: { status: updated.status, errors: updated.errors },
+    });
+
+    return updated;
   }
 
   async validateEntry(id: string, user: AuthenticatedUser) {
@@ -155,7 +179,7 @@ export class ValidationsService {
       throw new BadRequestException('Corriger les erreurs avant validation.');
     }
 
-    return this.prisma.validatedTimeEntry.update({
+    const validated = await this.prisma.validatedTimeEntry.update({
       where: { id },
       data: {
         status: ValidationStatus.VALIDATED,
@@ -164,6 +188,16 @@ export class ValidationsService {
       },
       include: this.entryInclude(),
     });
+
+    await this.audit.record({
+      userId: user.id,
+      action: 'VALIDATION_ENTRY_VALIDATED',
+      entityType: 'ValidatedTimeEntry',
+      entityId: validated.id,
+      period: validated.period,
+    });
+
+    return validated;
   }
 
   async validatePeriod(dto: ValidatePeriodDto, user: AuthenticatedUser) {
@@ -183,6 +217,14 @@ export class ValidationsService {
         validatedAt: new Date(),
         validatedById: user.id,
       },
+    });
+
+    await this.audit.record({
+      userId: user.id,
+      action: 'VALIDATION_PERIOD_VALIDATED',
+      entityType: 'ValidatedTimeEntry',
+      period: dto.period,
+      metadata: { entries: entries.length },
     });
 
     return this.listEntries(dto.period);

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { CalculationsModule } from './calculations/calculations.module';
 import { DocumentsModule } from './documents/documents.module';
@@ -18,6 +19,7 @@ import { AppService } from './app.service';
       isGlobal: true,
       envFilePath: ['backend/.env', '.env'],
     }),
+    AuditModule,
     AuthModule,
     CalculationsModule,
     DocumentsModule,

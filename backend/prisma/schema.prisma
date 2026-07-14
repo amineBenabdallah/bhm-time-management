@@ -118,6 +118,7 @@ model User {
   validatedTimeEntries     ValidatedTimeEntry[] @relation("ValidatedTimeEntries")
   calculationRuns          CalculationRun[] @relation("CreatedCalculationRuns")
   payrollExports           PayrollExport[] @relation("CreatedPayrollExports")
+  auditLogs                AuditLog[]
 
   @@index([role])
   @@index([isActive])
@@ -448,5 +449,24 @@ model PayrollExport {
   @@index([calculationRunId])
   @@index([documentFileId])
   @@index([createdById])
+  @@index([createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  action     String
+  entityType String
+  entityId   String?
+  period     String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  user       User?    @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([action])
+  @@index([entityType])
+  @@index([entityId])
+  @@index([period])
   @@index([createdAt])
 }

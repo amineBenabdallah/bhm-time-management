@@ -18,13 +18,20 @@ export class ValidationsController {
   }
 
   @Post('from-ocr')
-  createFromOcr(@Body() dto: CreateFromOcrDto) {
-    return this.validationsService.createFromOcr(dto);
+  createFromOcr(
+    @Body() dto: CreateFromOcrDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.validationsService.createFromOcr(dto, user);
   }
 
   @Patch(':id')
-  updateEntry(@Param('id') id: string, @Body() dto: UpdateValidationEntryDto) {
-    return this.validationsService.updateEntry(id, dto);
+  updateEntry(
+    @Param('id') id: string,
+    @Body() dto: UpdateValidationEntryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.validationsService.updateEntry(id, dto, user);
   }
 
   @Post(':id/validate')

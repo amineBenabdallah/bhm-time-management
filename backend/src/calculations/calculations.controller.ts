@@ -18,8 +18,11 @@ export class CalculationsController {
   }
 
   @Post('rubriques')
-  createRubrique(@Body() dto: CreateRubriqueDto) {
-    return this.calculationsService.createRubrique(dto);
+  createRubrique(
+    @Body() dto: CreateRubriqueDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.calculationsService.createRubrique(dto, user);
   }
 
   @Get('holidays')
@@ -28,8 +31,11 @@ export class CalculationsController {
   }
 
   @Post('holidays')
-  upsertHoliday(@Body() dto: UpsertHolidayDto) {
-    return this.calculationsService.upsertHoliday(dto);
+  upsertHoliday(
+    @Body() dto: UpsertHolidayDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.calculationsService.upsertHoliday(dto, user);
   }
 
   @Get('runs')

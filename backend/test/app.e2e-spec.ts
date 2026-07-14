@@ -382,5 +382,16 @@ describe('AppController (e2e)', () => {
         expect(headers['content-type']).toContain('spreadsheetml.sheet');
         expect(text.length).toBeGreaterThan(1000);
       });
+
+    await request(app.getHttpServer())
+      .get(`/audit-logs?period=${period}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect(({ body }) => {
+        const actions = body.map((log: { action: string }) => log.action);
+        expect(actions).toContain('VALIDATION_ENTRY_VALIDATED');
+        expect(actions).toContain('CALCULATION_RUN_COMPLETED');
+        expect(actions).toContain('PAYROLL_EXPORT_GENERATED');
+      });
   });
 });

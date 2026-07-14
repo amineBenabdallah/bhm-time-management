@@ -1,6 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { AuditLog } from './core/audit/audit.models';
+import { AuditService } from './core/audit/audit.service';
 import { AuthUser } from './core/auth/auth.models';
 import { AuthService } from './core/auth/auth.service';
 import { CalculationRun, Holiday, PayrollRubrique } from './core/calculations/calculations.models';
@@ -47,6 +49,7 @@ export class App implements OnInit {
   protected readonly calculationSuccess = signal('');
   protected readonly exportError = signal('');
   protected readonly exportSuccess = signal('');
+  protected readonly auditError = signal('');
   protected readonly loading = signal(false);
   protected readonly employeeImportLoading = signal(false);
   protected readonly documentLoading = signal(false);
@@ -76,6 +79,7 @@ export class App implements OnInit {
   protected readonly latestCalculationRun = signal<CalculationRun | null>(null);
   protected readonly payrollExports = signal<PayrollExport[]>([]);
   protected readonly latestPayrollExport = signal<PayrollExport | null>(null);
+  protected readonly auditLogs = signal<AuditLog[]>([]);
   protected readonly rubriques = signal<PayrollRubrique[]>([]);
   protected readonly holidays = signal<Holiday[]>([]);
   protected readonly scanPeriod = signal(this.currentPeriod());
@@ -94,6 +98,7 @@ export class App implements OnInit {
   ];
 
   constructor(
+    private readonly auditService: AuditService,
     private readonly authService: AuthService,
     private readonly calculationsService: CalculationsService,
     private readonly documentsService: DocumentsService,
@@ -164,6 +169,7 @@ export class App implements OnInit {
     this.latestCalculationRun.set(null);
     this.payrollExports.set([]);
     this.latestPayrollExport.set(null);
+    this.auditLogs.set([]);
     this.rubriques.set([]);
     this.holidays.set([]);
   }
@@ -220,6 +226,7 @@ export class App implements OnInit {
         this.validationEntries.set(result.entries);
         this.validationSuccess.set(`${result.created} ligne(s) préparée(s) pour validation.`);
         this.validationLoading.set(false);
+        this.loadAuditLogs();
       },
       error: () => {
         this.validationError.set('Préparation des lignes OCR impossible.');
@@ -245,6 +252,7 @@ export class App implements OnInit {
         this.replaceValidationEntry(updated);
         this.validationSuccess.set('Ligne corrigée.');
         this.validationLoading.set(false);
+        this.loadAuditLogs();
       },
       error: () => {
         this.validationError.set('Correction impossible.');
@@ -263,6 +271,7 @@ export class App implements OnInit {
         this.replaceValidationEntry(validated);
         this.validationSuccess.set('Ligne validée.');
         this.validationLoading.set(false);
+        this.loadAuditLogs();
       },
       error: () => {
         this.validationError.set('Corriger les erreurs avant validation.');
@@ -281,6 +290,7 @@ export class App implements OnInit {
         this.validationEntries.set(entries);
         this.validationSuccess.set('Toutes les lignes de la période sont validées.');
         this.validationLoading.set(false);
+        this.loadAuditLogs();
       },
       error: () => {
         this.validationError.set('Validation globale impossible: il reste des erreurs.');
@@ -320,6 +330,7 @@ export class App implements OnInit {
         this.calculationSuccess.set('Jour férié enregistré.');
         this.calculationLoading.set(false);
         this.loadCalculationData();
+        this.loadAuditLogs();
       },
       error: () => {
         this.calculationError.set('Enregistrement du jour férié impossible.');
@@ -357,6 +368,13 @@ export class App implements OnInit {
     });
   }
 
+  loadAuditLogs() {
+    this.auditService.listLogs({ period: this.documentPeriod(), limit: 30 }).subscribe({
+      next: (logs) => this.auditLogs.set(logs),
+      error: () => this.auditError.set('Impossible de charger le journal d’audit.'),
+    });
+  }
+
   createPayrollExport() {
     const run = this.latestCalculationRun();
     if (!run) {
@@ -375,6 +393,7 @@ export class App implements OnInit {
         this.exportLoading.set(false);
         this.loadPayrollExports();
         this.loadDocuments();
+        this.loadAuditLogs();
       },
       error: () => {
         this.exportError.set('Export impossible.');
@@ -516,6 +535,7 @@ export class App implements OnInit {
         this.loadOcrJobs();
         this.loadValidationEntries();
         this.loadCalculationData();
+        this.loadAuditLogs();
       },
       error: () => this.documentError.set('Impossible de charger les documents.'),
     });

@@ -1,4 +1,5 @@
 import { RubriqueOperation, RubriqueValueType } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CalculationsService } from './calculations.service';
 
@@ -18,7 +19,10 @@ describe('CalculationsService', () => {
         create: jest.fn().mockResolvedValue(created),
       },
     } as unknown as PrismaService;
-    const service = new CalculationsService(prisma);
+    const audit = {
+      record: jest.fn().mockResolvedValue({ id: 'audit-id' }),
+    } as unknown as AuditService;
+    const service = new CalculationsService(prisma, audit);
 
     await expect(
       service.createRubrique({
@@ -35,5 +39,11 @@ describe('CalculationsService', () => {
         isActive: true,
       }),
     });
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'RUBRIQUE_CREATED',
+        entityType: 'PayrollRubrique',
+      }),
+    );
   });
 });

@@ -604,6 +604,49 @@
           <div class="mt-5 rounded-xl border border-slate-200 p-4">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
               <div>
+                <p class="font-medium">Audit et traçabilité</p>
+                <p class="text-sm text-slate-500">Dernières actions métier enregistrées pour la période.</p>
+              </div>
+              <button class="text-sm font-medium text-cyan-700" type="button" (click)="loadAuditLogs()">Actualiser</button>
+            </div>
+
+            @if (auditError()) {
+              <p class="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ auditError() }}</p>
+            }
+
+            <div class="max-h-56 overflow-auto rounded-lg border border-slate-200">
+              <table class="w-full min-w-[680px] text-left text-sm">
+                <thead class="bg-slate-50 text-slate-500">
+                  <tr>
+                    <th class="px-3 py-2">Action</th>
+                    <th class="px-3 py-2">Entité</th>
+                    <th class="px-3 py-2">Utilisateur</th>
+                    <th class="px-3 py-2">Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (log of auditLogs(); track log.id) {
+                    <tr class="border-t border-slate-100">
+                      <td class="px-3 py-2 font-medium">{{ log.action }}</td>
+                      <td class="px-3 py-2">{{ log.entityType }}</td>
+                      <td class="px-3 py-2">{{ log.user?.fullName || log.user?.email || '-' }}</td>
+                      <td class="px-3 py-2">{{ log.createdAt | date: 'yyyy-MM-dd HH:mm' }}</td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td class="px-3 py-6 text-center text-slate-500" colspan="4">
+                        Aucune action auditée pour cette période.
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="mt-5 rounded-xl border border-slate-200 p-4">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div>
                 <p class="font-medium">Import du rapport pointeuse</p>
                 <p class="text-sm text-slate-500">Importer le fichier de présence administratif pour la période.</p>
               </div>

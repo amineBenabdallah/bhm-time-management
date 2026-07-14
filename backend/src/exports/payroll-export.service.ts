@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DocumentType, ExportFormat, ExportStatus, Prisma } from '@prisma/client';
 import ExcelJS from 'exceljs';
+import { AuditService } from '../audit/audit.service';
 import { AuthenticatedUser } from '../auth/auth.types';
 import { DocumentStorageService } from '../documents/document-storage.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -11,6 +12,7 @@ export class PayrollExportService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: DocumentStorageService,
+    private readonly audit: AuditService,
   ) {}
 
   listExports(period?: string) {
@@ -64,7 +66,7 @@ export class PayrollExportService {
       rubriques: new Set(run.lines.map((line) => line.rubriqueId)).size,
     };
 
-    return this.prisma.$transaction(async (tx) => {
+    const payrollExport = await this.prisma.$transaction(async (tx) => {
       const document = await tx.documentFile.create({
         data: {
           type: DocumentType.ERP_EXPORT,
@@ -95,6 +97,21 @@ export class PayrollExportService {
         include: this.exportInclude(),
       });
     });
+
+    await this.audit.record({
+      userId: user.id,
+      action: 'PAYROLL_EXPORT_GENERATED',
+      entityType: 'PayrollExport',
+      entityId: payrollExport.id,
+      period: payrollExport.period,
+      metadata: {
+        fileName: payrollExport.fileName,
+        documentFileId: payrollExport.documentFileId,
+        calculationRunId: payrollExport.calculationRunId,
+      },
+    });
+
+    return payrollExport;
   }
 
   private async buildWorkbook(run: {

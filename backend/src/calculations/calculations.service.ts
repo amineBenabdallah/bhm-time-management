@@ -10,6 +10,7 @@ import {
   ValidatedTimeEntry,
 } from '@prisma/client';
 import { AuthenticatedUser } from '../auth/auth.types';
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateRubriqueDto } from './dto/create-rubrique.dto';
 import { RunCalculationDto } from './dto/run-calculation.dto';
@@ -32,7 +33,10 @@ const DAILY_STANDARD_MINUTES = 8 * 60;
 
 @Injectable()
 export class CalculationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   async listRubriques() {
     await this.ensureDefaultRubriques();
@@ -41,8 +45,8 @@ export class CalculationsService {
     });
   }
 
-  async createRubrique(dto: CreateRubriqueDto) {
-    return this.prisma.payrollRubrique.create({
+  async createRubrique(dto: CreateRubriqueDto, user?: AuthenticatedUser) {
+    const rubrique = await this.prisma.payrollRubrique.create({
       data: {
         code: dto.code.trim().toUpperCase(),
         label: dto.label.trim(),
@@ -52,6 +56,16 @@ export class CalculationsService {
         isActive: dto.isActive ?? true,
       },
     });
+
+    await this.audit.record({
+      userId: user?.id,
+      action: 'RUBRIQUE_CREATED',
+      entityType: 'PayrollRubrique',
+      entityId: rubrique.id,
+      metadata: { code: rubrique.code, operation: rubrique.operation },
+    });
+
+    return rubrique;
   }
 
   listRuns(period?: string) {
@@ -100,7 +114,7 @@ export class CalculationsService {
     );
     const summary = this.buildSummary(validEntries, rubriques, lines);
 
-    return this.prisma.calculationRun.create({
+    const run = await this.prisma.calculationRun.create({
       data: {
         period: dto.period,
         status: CalculationRunStatus.COMPLETED,
@@ -120,6 +134,17 @@ export class CalculationsService {
       },
       include: this.runInclude(),
     });
+
+    await this.audit.record({
+      userId: user.id,
+      action: 'CALCULATION_RUN_COMPLETED',
+      entityType: 'CalculationRun',
+      entityId: run.id,
+      period: run.period,
+      metadata: run.summary as Record<string, unknown>,
+    });
+
+    return run;
   }
 
   async listHolidays(year?: string) {
@@ -136,10 +161,10 @@ export class CalculationsService {
     });
   }
 
-  upsertHoliday(dto: UpsertHolidayDto) {
+  async upsertHoliday(dto: UpsertHolidayDto, user?: AuthenticatedUser) {
     const date = this.onlyDate(dto.date);
 
-    return this.prisma.holiday.upsert({
+    const holiday = await this.prisma.holiday.upsert({
       where: { date },
       update: {
         label: dto.label.trim(),
@@ -151,6 +176,17 @@ export class CalculationsService {
         isPaid: dto.isPaid ?? true,
       },
     });
+
+    await this.audit.record({
+      userId: user?.id,
+      action: 'HOLIDAY_UPSERTED',
+      entityType: 'Holiday',
+      entityId: holiday.id,
+      period: holiday.date.toISOString().slice(0, 7),
+      metadata: { date: holiday.date.toISOString().slice(0, 10), label: holiday.label },
+    });
+
+    return holiday;
   }
 
   private async activeRubriques() {
