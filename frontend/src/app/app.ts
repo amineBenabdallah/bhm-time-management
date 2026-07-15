@@ -290,8 +290,10 @@ export class App implements OnInit {
       matricule: entry.matricule ?? '',
       employeeName: entry.employeeName ?? '',
       workDate: this.dateInputValue(entry.workDate),
+      workCode: entry.workCode ?? '',
       workedMinutes: entry.workedMinutes ?? 0,
       isAbsence: entry.isAbsence,
+      isDisplacement: entry.isDisplacement,
       notes: entry.notes ?? '',
     }).subscribe({
       next: (updated) => {

@@ -88,7 +88,14 @@ enum RubriqueOperation {
   ABSENCE_HOURS
   SHORTFALL_HOURS
   HOLIDAY_WORKED_HOURS
+  DISPLACEMENT_DAYS
   FIXED_ZERO
+}
+
+enum WorkEntrySource {
+  OCR
+  POINTEUSE
+  MANUAL
 }
 
 enum ExportFormat {
@@ -239,6 +246,7 @@ model TimeClockEntry {
   createdAt     DateTime        @default(now())
   import        TimeClockImport @relation(fields: [importId], references: [id], onDelete: Cascade)
   employee      Employee?       @relation(fields: [employeeId], references: [id])
+  validatedTimeEntries ValidatedTimeEntry[] @relation("PointeuseValidationSource")
 
   @@index([importId])
   @@index([employeeId])
@@ -319,6 +327,7 @@ model OcrExtractionRow {
   matricule      String?
   employeeName   String?
   workDate       DateTime?
+  workCode       String?
   workedMinutes  Int?
   confidence     Float?
   rawText        String?
@@ -338,12 +347,16 @@ model ValidatedTimeEntry {
   id             String           @id @default(uuid())
   period         String
   sourceOcrRowId String?          @unique
+  sourceTimeClockEntryId String?
   employeeId     String?
   matricule      String?
   employeeName   String?
   workDate       DateTime?
+  workCode        String?
   workedMinutes  Int?
   isAbsence      Boolean          @default(false)
+  isDisplacement  Boolean          @default(false)
+  sourceType      WorkEntrySource  @default(OCR)
   status         ValidationStatus @default(DRAFT)
   errors         Json
   notes          String?
@@ -352,11 +365,14 @@ model ValidatedTimeEntry {
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   sourceOcrRow   OcrExtractionRow? @relation(fields: [sourceOcrRowId], references: [id], onDelete: SetNull)
+  sourceTimeClockEntry TimeClockEntry? @relation("PointeuseValidationSource", fields: [sourceTimeClockEntryId], references: [id], onDelete: SetNull)
   employee       Employee?        @relation(fields: [employeeId], references: [id])
   validatedBy    User?            @relation("ValidatedTimeEntries", fields: [validatedById], references: [id])
 
   @@index([period])
   @@index([status])
+  @@index([sourceTimeClockEntryId])
+  @@index([sourceType])
   @@index([employeeId])
   @@index([matricule])
   @@index([workDate])

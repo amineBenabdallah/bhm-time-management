@@ -17,6 +17,7 @@ export type OcrExtractionRow = {
   matricule: string | null;
   employeeName: string | null;
   workDate: string | null;
+  workCode: string | null;
   workedMinutes: number | null;
   confidence: number | null;
   rawText: string | null;

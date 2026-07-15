@@ -314,6 +314,98 @@ describe('AppController (e2e)', () => {
       });
   });
 
+  it('/validations/from-ocr resolves D code from confirmed pointeuse report', async () => {
+    const loginResponse = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({
+        email: 'amine.benabdallah017@gmail.com',
+        password: 'Admin@123456',
+      })
+      .expect(201);
+    const token = loginResponse.body.accessToken as string;
+    const suffix = Date.now();
+    const year = 2080 + (suffix % 100);
+    const period = `${year}-07`;
+    const matricule = `DPL-${suffix % 100000000}`;
+    mockedOcrText = `${matricule} 15/07/${year} D`;
+
+    const employeeCsv = [
+      'matricule;nom;prenom;poste;service',
+      `${matricule};Belaid;Karim;Agent;Administration`,
+    ].join('\n');
+
+    const employeeImportResponse = await request(app.getHttpServer())
+      .post('/employees/imports')
+      .set('Authorization', `Bearer ${token}`)
+      .field('period', period)
+      .attach('file', Buffer.from(employeeCsv), {
+        filename: 'employees-deplacement.csv',
+        contentType: 'text/csv',
+      })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post(`/employees/imports/${employeeImportResponse.body.id}/confirm`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201);
+
+    const pointeuseCsv = [
+      'matricule;employe;date;entree;sortie',
+      `${matricule};Karim Belaid;15/07/${year};08:00;17:30`,
+    ].join('\n');
+
+    const pointeusePreviewResponse = await request(app.getHttpServer())
+      .post('/time-clock-imports/preview')
+      .set('Authorization', `Bearer ${token}`)
+      .field('period', period)
+      .attach('file', Buffer.from(pointeuseCsv), {
+        filename: 'pointeuse-deplacement.csv',
+        contentType: 'text/csv',
+      })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post(`/time-clock-imports/${pointeusePreviewResponse.body.id}/confirm`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201);
+
+    const uploadResponse = await request(app.getHttpServer())
+      .post('/documents')
+      .set('Authorization', `Bearer ${token}`)
+      .field('period', period)
+      .field('type', 'TIME_SHEET_SCAN')
+      .attach('file', Buffer.from('fake-jpeg-content'), {
+        filename: 'feuille-horaire-d.jpg',
+        contentType: 'image/jpeg',
+      })
+      .expect(201);
+
+    const ocrResponse = await request(app.getHttpServer())
+      .post('/ocr-jobs')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ documentFileId: uploadResponse.body.id })
+      .expect(201);
+
+    expect(ocrResponse.body.rows[0].workCode).toBe('D');
+
+    await request(app.getHttpServer())
+      .post('/validations/from-ocr')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ocrJobId: ocrResponse.body.id })
+      .expect(201)
+      .expect(({ body }) => {
+        expect(body.created).toBe(1);
+        const entry = body.entries.find(
+          (current: { matricule: string }) => current.matricule === matricule,
+        );
+        expect(entry.workCode).toBe('D');
+        expect(entry.sourceType).toBe('POINTEUSE');
+        expect(entry.isDisplacement).toBe(true);
+        expect(entry.workedMinutes).toBe(570);
+        expect(entry.errors).toHaveLength(0);
+      });
+  });
+
   it('/ocr-jobs processes a scanned time sheet document', async () => {
     const loginResponse = await request(app.getHttpServer())
       .post('/auth/login')

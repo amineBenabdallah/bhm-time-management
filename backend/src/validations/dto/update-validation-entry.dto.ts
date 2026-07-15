@@ -21,6 +21,10 @@ export class UpdateValidationEntryDto {
   workDate?: string;
 
   @IsOptional()
+  @IsString()
+  workCode?: string;
+
+  @IsOptional()
   @IsInt()
   @Min(0)
   workedMinutes?: number;
@@ -28,6 +32,10 @@ export class UpdateValidationEntryDto {
   @IsOptional()
   @IsBoolean()
   isAbsence?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isDisplacement?: boolean;
 
   @IsOptional()
   @IsString()

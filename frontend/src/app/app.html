@@ -346,9 +346,13 @@
                       <th>Matricule</th>
                       <th>Employé</th>
                       <th>Date</th>
+                      <th>Code</th>
                       <th>Minutes</th>
                       <th>Absence</th>
+                      <th>Dépl.</th>
+                      <th>Source</th>
                       <th>Statut</th>
+                      <th>Erreurs</th>
                       <th></th>
                     </tr>
                   </thead>
@@ -358,16 +362,20 @@
                         <td><input class="compact-input" [(ngModel)]="entry.matricule" /></td>
                         <td><input class="compact-input wide" [(ngModel)]="entry.employeeName" /></td>
                         <td><input class="compact-input" type="date" [ngModel]="dateInputValue(entry.workDate)" (ngModelChange)="entry.workDate = $event" /></td>
+                        <td><input class="compact-input" [(ngModel)]="entry.workCode" /></td>
                         <td><input class="compact-input" type="number" [(ngModel)]="entry.workedMinutes" /></td>
                         <td><input type="checkbox" [(ngModel)]="entry.isAbsence" /></td>
+                        <td><input type="checkbox" [(ngModel)]="entry.isDisplacement" /></td>
+                        <td><span class="badge">{{ entry.sourceType }}</span></td>
                         <td><span class="badge" [class.error-badge]="entry.status === 'BLOCKED'">{{ entry.status }}</span></td>
+                        <td>{{ entry.errors.length ? entry.errors.join(', ') : '-' }}</td>
                         <td class="row-actions">
                           <button class="secondary small" type="button" (click)="saveValidationEntry(entry)">Sauver</button>
                           <button class="primary small" type="button" (click)="validateEntry(entry)">Valider</button>
                         </td>
                       </tr>
                     } @empty {
-                      <tr><td colspan="7">Aucune ligne à valider.</td></tr>
+                      <tr><td colspan="11">Aucune ligne à valider.</td></tr>
                     }
                   </tbody>
                 </table>

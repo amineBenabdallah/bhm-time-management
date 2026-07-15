@@ -6,8 +6,10 @@ import {
 import {
   OcrJobStatus,
   Prisma,
+  TimeClockImportStatus,
   ValidationStatus,
   ValidatedTimeEntry,
+  WorkEntrySource,
 } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { AuthenticatedUser } from '../auth/auth.types';
@@ -65,24 +67,36 @@ export class ValidationsService {
         : row.matricule
           ? await this.prisma.employee.findUnique({ where: { matricule: row.matricule } })
           : null;
+      const resolved = await this.resolveOcrRow({
+        employeeId: employee?.id,
+        matricule: row.matricule,
+        workDate: row.workDate,
+        workCode: row.workCode,
+        workedMinutes: row.workedMinutes,
+      });
       const errors = this.validateValues({
         employeeId: employee?.id,
         matricule: row.matricule,
         workDate: row.workDate,
-        workedMinutes: row.workedMinutes,
-        isAbsence: false,
+        workedMinutes: resolved.workedMinutes,
+        isAbsence: resolved.isAbsence,
       });
+      errors.push(...resolved.errors);
 
       const entry = await this.prisma.validatedTimeEntry.create({
         data: {
           period: job.documentFile.period,
           sourceOcrRowId: row.id,
+          sourceTimeClockEntryId: resolved.sourceTimeClockEntryId,
           employeeId: employee?.id,
           matricule: row.matricule,
           employeeName: row.employeeName ?? employee?.fullName,
           workDate: row.workDate,
-          workedMinutes: row.workedMinutes,
-          isAbsence: false,
+          workCode: resolved.workCode,
+          workedMinutes: resolved.workedMinutes,
+          isAbsence: resolved.isAbsence,
+          isDisplacement: resolved.isDisplacement,
+          sourceType: resolved.sourceType,
           status:
             errors.length > 0 ? ValidationStatus.BLOCKED : ValidationStatus.DRAFT,
           errors: errors as Prisma.InputJsonValue,
@@ -126,6 +140,10 @@ export class ValidationsService {
       dto.workedMinutes !== undefined ? dto.workedMinutes : entry.workedMinutes;
     const isAbsence =
       dto.isAbsence !== undefined ? dto.isAbsence : entry.isAbsence;
+    const workCode =
+      dto.workCode !== undefined ? dto.workCode?.trim().toUpperCase() : entry.workCode;
+    const isDisplacement =
+      dto.isDisplacement !== undefined ? dto.isDisplacement : entry.isDisplacement;
     const errors = this.validateValues({
       employeeId: employee?.id,
       matricule,
@@ -141,8 +159,11 @@ export class ValidationsService {
         employeeId: employee?.id,
         employeeName: dto.employeeName ?? employee?.fullName ?? entry.employeeName,
         workDate,
+        workCode,
         workedMinutes,
         isAbsence,
+        isDisplacement,
+        sourceType: WorkEntrySource.MANUAL,
         notes: dto.notes ?? entry.notes,
         status:
           errors.length > 0 ? ValidationStatus.BLOCKED : ValidationStatus.DRAFT,
@@ -254,6 +275,83 @@ export class ValidationsService {
     return errors;
   }
 
+  private async resolveOcrRow(values: {
+    employeeId?: string | null;
+    matricule?: string | null;
+    workDate?: Date | null;
+    workCode?: string | null;
+    workedMinutes?: number | null;
+  }) {
+    const workCode = values.workCode?.trim().toUpperCase() ?? null;
+    const errors: ValidationErrors = [];
+
+    if (workCode === 'A') {
+      return {
+        workCode,
+        workedMinutes: null,
+        isAbsence: true,
+        isDisplacement: false,
+        sourceType: WorkEntrySource.OCR,
+        sourceTimeClockEntryId: undefined,
+        errors,
+      };
+    }
+
+    if (workCode === 'D') {
+      const timeClockEntry = await this.findPointeuseEntry(
+        values.employeeId,
+        values.workDate,
+      );
+
+      if (!timeClockEntry?.workedMinutes) {
+        errors.push('POINTEUSE_ENTRY_NOT_FOUND');
+      }
+
+      return {
+        workCode,
+        workedMinutes: timeClockEntry?.workedMinutes ?? null,
+        isAbsence: false,
+        isDisplacement: true,
+        sourceType: timeClockEntry ? WorkEntrySource.POINTEUSE : WorkEntrySource.OCR,
+        sourceTimeClockEntryId: timeClockEntry?.id,
+        errors,
+      };
+    }
+
+    return {
+      workCode,
+      workedMinutes: values.workedMinutes ?? null,
+      isAbsence: false,
+      isDisplacement: false,
+      sourceType: WorkEntrySource.OCR,
+      sourceTimeClockEntryId: undefined,
+      errors,
+    };
+  }
+
+  private async findPointeuseEntry(employeeId?: string | null, workDate?: Date | null) {
+    if (!employeeId || !workDate) {
+      return null;
+    }
+
+    const start = new Date(Date.UTC(
+      workDate.getUTCFullYear(),
+      workDate.getUTCMonth(),
+      workDate.getUTCDate(),
+    ));
+    const end = new Date(start);
+    end.setUTCDate(end.getUTCDate() + 1);
+
+    return this.prisma.timeClockEntry.findFirst({
+      where: {
+        employeeId,
+        workDate: { gte: start, lt: end },
+        import: { status: TimeClockImportStatus.IMPORTED },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   private parseDate(value: string) {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) {
@@ -276,6 +374,9 @@ export class ValidationsService {
             include: { documentFile: true },
           },
         },
+      },
+      sourceTimeClockEntry: {
+        include: { import: true },
       },
       validatedBy: {
         select: { id: true, email: true, fullName: true, role: true },

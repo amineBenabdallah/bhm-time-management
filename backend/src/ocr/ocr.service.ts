@@ -21,6 +21,7 @@ type CandidateRow = {
   matricule?: string;
   employeeName?: string;
   workDate?: Date;
+  workCode?: string;
   workedMinutes?: number;
   confidence?: number;
   rawText: string;
@@ -142,6 +143,7 @@ export class OcrService {
                 matricule: row.matricule,
                 employeeName: row.employeeName ?? employee?.fullName,
                 workDate: row.workDate,
+                workCode: row.workCode,
                 workedMinutes: row.workedMinutes,
                 confidence: row.confidence,
                 rawText: row.rawText,
@@ -209,18 +211,68 @@ export class OcrService {
       timeMatches.length >= 2
         ? this.minutesBetween(timeMatches[0], timeMatches[timeMatches.length - 1])
         : undefined;
+    const workValue = this.extractWorkValue(line, {
+      matricule,
+      dateText,
+      timeMatches,
+      workedMinutes,
+    });
 
-    if (!matricule && !dateText && timeMatches.length === 0) {
+    if (!matricule && !dateText && timeMatches.length === 0 && !workValue.workCode) {
       return null;
     }
 
     return {
       matricule: matricule?.toUpperCase(),
       workDate: dateText ? this.parseDate(dateText) : undefined,
-      workedMinutes,
+      workCode: workValue.workCode,
+      workedMinutes: workValue.workedMinutes,
       rawText: line,
-      rawData: { line, detectedTimes: timeMatches },
+      rawData: { line, detectedTimes: timeMatches, workCode: workValue.workCode },
     };
+  }
+
+  private extractWorkValue(
+    line: string,
+    detected: {
+      matricule?: string;
+      dateText?: string;
+      timeMatches: string[];
+      workedMinutes?: number;
+    },
+  ) {
+    if (detected.workedMinutes != null) {
+      return { workCode: 'H', workedMinutes: detected.workedMinutes };
+    }
+
+    let remaining = line;
+    for (const value of [
+      detected.matricule,
+      detected.dateText,
+      ...detected.timeMatches,
+    ]) {
+      if (value) {
+        remaining = remaining.replace(value, ' ');
+      }
+    }
+
+    const letterCode = remaining.match(/\b([AD])\b/i)?.[1]?.toUpperCase();
+    if (letterCode) {
+      return { workCode: letterCode, workedMinutes: undefined };
+    }
+
+    const numericCode = remaining.match(/\b(\d{1,2}(?:[.,]\d{1,2})?)\b/)?.[1];
+    if (numericCode) {
+      const hours = Number(numericCode.replace(',', '.'));
+      if (Number.isFinite(hours) && hours >= 0 && hours <= 24) {
+        return {
+          workCode: String(hours),
+          workedMinutes: Math.round(hours * 60),
+        };
+      }
+    }
+
+    return { workCode: undefined, workedMinutes: undefined };
   }
 
   private parseDate(value: string) {

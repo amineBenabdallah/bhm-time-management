@@ -10,8 +10,10 @@ export type UpdateValidationEntryPayload = {
   matricule?: string;
   employeeName?: string;
   workDate?: string;
+  workCode?: string;
   workedMinutes?: number;
   isAbsence?: boolean;
+  isDisplacement?: boolean;
   notes?: string;
 };
 

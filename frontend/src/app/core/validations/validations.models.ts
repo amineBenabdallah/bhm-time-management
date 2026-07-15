@@ -3,6 +3,7 @@ import { Employee } from '../employees/employees.models';
 import { OcrExtractionRow } from '../ocr/ocr.models';
 
 export type ValidationStatus = 'DRAFT' | 'VALIDATED' | 'BLOCKED';
+export type WorkEntrySource = 'OCR' | 'POINTEUSE' | 'MANUAL';
 
 export type ValidatedTimeEntry = {
   id: string;
@@ -12,8 +13,11 @@ export type ValidatedTimeEntry = {
   matricule: string | null;
   employeeName: string | null;
   workDate: string | null;
+  workCode: string | null;
   workedMinutes: number | null;
   isAbsence: boolean;
+  isDisplacement: boolean;
+  sourceType: WorkEntrySource;
   status: ValidationStatus;
   errors: string[];
   notes: string | null;

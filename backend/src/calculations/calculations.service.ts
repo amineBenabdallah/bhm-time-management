@@ -244,7 +244,7 @@ export class CalculationsService {
       {
         code: 'DEPLACEMENT',
         label: 'Déplacement',
-        operation: RubriqueOperation.FIXED_ZERO,
+        operation: RubriqueOperation.DISPLACEMENT_DAYS,
         sortOrder: 70,
       },
     ];
@@ -324,6 +324,8 @@ export class CalculationsService {
           : Math.max(DAILY_STANDARD_MINUTES - workedMinutes, 0);
       case RubriqueOperation.HOLIDAY_WORKED_HOURS:
         return !entry.isAbsence && isHoliday ? workedMinutes : 0;
+      case RubriqueOperation.DISPLACEMENT_DAYS:
+        return entry.isDisplacement ? DAILY_STANDARD_MINUTES : 0;
       case RubriqueOperation.FIXED_ZERO:
         return 0;
     }
