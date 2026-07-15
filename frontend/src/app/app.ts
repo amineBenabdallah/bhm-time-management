@@ -216,6 +216,10 @@ export class App implements OnInit {
     return this.validationEntries().filter((entry) => entry.status === 'BLOCKED').length;
   }
 
+  confirmedTimeClockImportsCount() {
+    return this.timeClockImports().filter((timeClockImport) => timeClockImport.status !== 'PENDING').length;
+  }
+
   loadOcrJobs() {
     this.ocrService.listJobs({ period: this.documentPeriod() }).subscribe({
       next: (jobs) => this.ocrJobs.set(jobs),
@@ -447,8 +451,13 @@ export class App implements OnInit {
   onTimeClockFileSelected(event: Event) {
     const input = event.target as HTMLInputElement;
     this.timeClockFile.set(input.files?.[0] ?? null);
+    this.timeClockImport.set(null);
     this.timeClockError.set('');
     this.timeClockSuccess.set('');
+
+    if (this.timeClockFile()) {
+      this.previewTimeClockReport();
+    }
   }
 
   loadTimeClockImports() {
@@ -478,6 +487,55 @@ export class App implements OnInit {
       },
       error: () => {
         this.timeClockError.set('Import pointeuse impossible. Vérifier le format du fichier.');
+        this.timeClockLoading.set(false);
+      },
+    });
+  }
+
+  previewTimeClockReport() {
+    const file = this.timeClockFile();
+    if (!file) {
+      this.timeClockError.set('Choisir un fichier pointeuse avant de continuer.');
+      return;
+    }
+
+    this.timeClockLoading.set(true);
+    this.timeClockError.set('');
+    this.timeClockSuccess.set('');
+
+    this.timeClockService.previewReport(this.timeClockPeriod(), file).subscribe({
+      next: (timeClockImport) => {
+        this.timeClockImport.set(timeClockImport);
+        this.timeClockSuccess.set('Fichier analysé. Vérifier les lignes avant confirmation.');
+        this.timeClockLoading.set(false);
+        this.loadTimeClockImports();
+      },
+      error: () => {
+        this.timeClockError.set('Analyse pointeuse impossible. Vérifier le format du fichier.');
+        this.timeClockLoading.set(false);
+      },
+    });
+  }
+
+  confirmTimeClockImport() {
+    const timeClockImport = this.timeClockImport();
+    if (!timeClockImport) {
+      return;
+    }
+
+    this.timeClockLoading.set(true);
+    this.timeClockError.set('');
+    this.timeClockSuccess.set('');
+
+    this.timeClockService.confirmImport(timeClockImport.id).subscribe({
+      next: (confirmedImport) => {
+        this.timeClockImport.set(confirmedImport);
+        this.timeClockSuccess.set('Rapport pointeuse confirmé avec succès.');
+        this.timeClockLoading.set(false);
+        this.loadTimeClockImports();
+      },
+      error: () => {
+        this.timeClockError.set('Confirmation impossible. Corriger les lignes invalides.');
         this.timeClockLoading.set(false);
       },
     });
@@ -630,6 +688,16 @@ export class App implements OnInit {
 
   dateInputValue(value: string | null) {
     return value ? value.slice(0, 10) : '';
+  }
+
+  minutesToHours(value: number | null) {
+    if (value == null) {
+      return '-';
+    }
+
+    const hours = Math.floor(value / 60);
+    const minutes = value % 60;
+    return `${hours}h${String(minutes).padStart(2, '0')}`;
   }
 
   validationErrorLabel(code: string) {

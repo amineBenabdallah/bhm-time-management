@@ -169,9 +169,9 @@
                   <strong>Feuilles horaires</strong>
                   <span>{{ timeSheetDocuments().length }} document(s) scanné(s).</span>
                 </button>
-                <button type="button" class="intake-card" [class.done]="timeClockImports().length > 0" (click)="setActiveView('time-clock-import')">
+                <button type="button" class="intake-card" [class.done]="confirmedTimeClockImportsCount() > 0" (click)="setActiveView('time-clock-import')">
                   <strong>Rapport pointeuse</strong>
-                  <span>{{ timeClockImports().length }} import(s) disponible(s).</span>
+                  <span>{{ confirmedTimeClockImportsCount() }} import(s) confirmé(s).</span>
                 </button>
               </div>
 
@@ -542,7 +542,15 @@
                 <label><span>Période</span><input type="month" [ngModel]="timeClockPeriod()" (ngModelChange)="timeClockPeriod.set($event)" /></label>
                 <input type="file" accept=".xlsx,.csv" (change)="onTimeClockFileSelected($event)" />
                 <div class="actions">
-                  <button class="primary" type="button" [disabled]="timeClockLoading()" (click)="importTimeClockReport()">Importer</button>
+                  <button class="secondary" type="button" [disabled]="timeClockLoading() || !timeClockFile()" (click)="previewTimeClockReport()">Réanalyser</button>
+                  <button
+                    class="primary"
+                    type="button"
+                    [disabled]="timeClockLoading() || !timeClockImport() || timeClockImport()?.status !== 'PENDING' || (timeClockImport()?.summary?.invalid ?? 0) > 0"
+                    (click)="confirmTimeClockImport()"
+                  >
+                    Confirmer
+                  </button>
                 </div>
                 @if (timeClockError()) {
                   <p class="alert error">{{ timeClockError() }}</p>
@@ -550,8 +558,48 @@
                 @if (timeClockSuccess()) {
                   <p class="alert success">{{ timeClockSuccess() }}</p>
                 }
-                @if (timeClockImport()) {
-                  <p class="muted">Dernier import: {{ timeClockImport()?.summary?.valid }} valide(s), {{ timeClockImport()?.summary?.invalid }} erreur(s).</p>
+                @if (timeClockImport(); as preview) {
+                  <div class="summary-card">
+                    <strong>{{ preview.fileName }} - {{ preview.status }}</strong>
+                    <span>Total {{ preview.summary.total }} - valides {{ preview.summary.valid }} - invalides {{ preview.summary.invalid }} - employés trouvés {{ preview.summary.matchedEmployees }} - non trouvés {{ preview.summary.unmatchedEmployees }}</span>
+                  </div>
+
+                  <div class="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Matricule</th>
+                          <th>Employé fichier</th>
+                          <th>Employé BDD</th>
+                          <th>Date</th>
+                          <th>Entrée</th>
+                          <th>Sortie</th>
+                          <th>Durée</th>
+                          <th>Erreurs</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (row of preview.rows; track row.id) {
+                          <tr>
+                            <td>{{ row.matricule || '-' }}</td>
+                            <td>{{ row.fullName || '-' }}</td>
+                            <td>
+                              <span class="badge" [class.error-badge]="!row.employee">
+                                {{ row.employee?.fullName || 'Non trouvé' }}
+                              </span>
+                            </td>
+                            <td>{{ row.workDate ? (row.workDate | date:'yyyy-MM-dd') : '-' }}</td>
+                            <td>{{ row.checkIn || '-' }}</td>
+                            <td>{{ row.checkOut || '-' }}</td>
+                            <td>{{ minutesToHours(row.workedMinutes) }}</td>
+                            <td>{{ row.errors.length ? row.errors.join(', ') : '-' }}</td>
+                          </tr>
+                        } @empty {
+                          <tr><td colspan="8">Aucune ligne détectée dans le fichier.</td></tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
                 }
               </section>
             }

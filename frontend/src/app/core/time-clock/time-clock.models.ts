@@ -26,7 +26,7 @@ export type TimeClockImport = {
   id: string;
   period: string;
   fileName: string;
-  status: 'IMPORTED' | 'HAS_ERRORS';
+  status: 'PENDING' | 'IMPORTED' | 'HAS_ERRORS';
   summary: TimeClockImportSummary;
   documentFile: DocumentFile;
   rows: TimeClockEntry[];

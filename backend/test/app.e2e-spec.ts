@@ -255,6 +255,65 @@ describe('AppController (e2e)', () => {
     expect(importResponse.body.rows[0].workedMinutes).toBe(540);
   });
 
+  it('/time-clock-imports previews and confirms a pointeuse report', async () => {
+    const loginResponse = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({
+        email: 'amine.benabdallah017@gmail.com',
+        password: 'Admin@123456',
+      })
+      .expect(201);
+    const token = loginResponse.body.accessToken as string;
+    const suffix = Date.now();
+    const employeeCsv = [
+      'matricule;nom;prenom;poste;service',
+      `PVW-${suffix};Mansouri;Sara;RH;Administration`,
+    ].join('\n');
+
+    const employeeImportResponse = await request(app.getHttpServer())
+      .post('/employees/imports')
+      .set('Authorization', `Bearer ${token}`)
+      .field('period', '2026-07')
+      .attach('file', Buffer.from(employeeCsv), {
+        filename: 'employees-pointeuse-preview.csv',
+        contentType: 'text/csv',
+      })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post(`/employees/imports/${employeeImportResponse.body.id}/confirm`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201);
+
+    const pointeuseCsv = [
+      'matricule;employe;date;entree;sortie',
+      `PVW-${suffix};Sara Mansouri;14/07/2026;08:15;17:00`,
+    ].join('\n');
+
+    const previewResponse = await request(app.getHttpServer())
+      .post('/time-clock-imports/preview')
+      .set('Authorization', `Bearer ${token}`)
+      .field('period', '2026-07')
+      .attach('file', Buffer.from(pointeuseCsv), {
+        filename: 'pointeuse-preview.csv',
+        contentType: 'text/csv',
+      })
+      .expect(201);
+
+    expect(previewResponse.body.status).toBe('PENDING');
+    expect(previewResponse.body.summary.total).toBe(1);
+    expect(previewResponse.body.summary.matchedEmployees).toBe(1);
+    expect(previewResponse.body.rows[0].workedMinutes).toBe(525);
+
+    await request(app.getHttpServer())
+      .post(`/time-clock-imports/${previewResponse.body.id}/confirm`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201)
+      .expect(({ body }) => {
+        expect(body.status).toBe('IMPORTED');
+      });
+  });
+
   it('/ocr-jobs processes a scanned time sheet document', async () => {
     const loginResponse = await request(app.getHttpServer())
       .post('/auth/login')

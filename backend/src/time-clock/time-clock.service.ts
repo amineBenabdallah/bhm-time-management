@@ -35,6 +35,47 @@ export class TimeClockService {
     file: Express.Multer.File,
     user: AuthenticatedUser,
   ) {
+    return this.createImport(dto, file, user, 'final');
+  }
+
+  async previewReport(
+    dto: ImportTimeClockDto,
+    file: Express.Multer.File,
+    user: AuthenticatedUser,
+  ) {
+    return this.createImport(dto, file, user, 'preview');
+  }
+
+  async confirmImport(id: string) {
+    const timeClockImport = await this.getImport(id);
+    if (!timeClockImport) {
+      throw new BadRequestException('Import pointeuse introuvable.');
+    }
+
+    if (timeClockImport.status !== TimeClockImportStatus.PENDING) {
+      return timeClockImport;
+    }
+
+    const summary = timeClockImport.summary as unknown as TimeClockImportSummary;
+    if (summary.invalid > 0) {
+      throw new BadRequestException(
+        'Confirmation impossible: corriger les lignes invalides.',
+      );
+    }
+
+    return this.prisma.timeClockImport.update({
+      where: { id },
+      data: { status: TimeClockImportStatus.IMPORTED },
+      include: this.importInclude(),
+    });
+  }
+
+  private async createImport(
+    dto: ImportTimeClockDto,
+    file: Express.Multer.File,
+    user: AuthenticatedUser,
+    mode: 'preview' | 'final',
+  ) {
     if (!file?.buffer?.length) {
       throw new BadRequestException('Fichier pointeuse manquant.');
     }
@@ -73,9 +114,11 @@ export class TimeClockService {
           period: dto.period,
           fileName: file.originalname,
           status:
-            summary.invalid > 0
-              ? TimeClockImportStatus.HAS_ERRORS
-              : TimeClockImportStatus.IMPORTED,
+            mode === 'preview'
+              ? TimeClockImportStatus.PENDING
+              : summary.invalid > 0
+                ? TimeClockImportStatus.HAS_ERRORS
+                : TimeClockImportStatus.IMPORTED,
           summary: summary as unknown as Prisma.InputJsonValue,
           documentFileId: document.id,
           createdById: user.id,

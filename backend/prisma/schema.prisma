@@ -51,6 +51,7 @@ enum ScanSessionStatus {
 }
 
 enum TimeClockImportStatus {
+  PENDING
   IMPORTED
   HAS_ERRORS
 }

@@ -35,4 +35,24 @@ export class TimeClockService {
       { headers: this.authService.authHeaders() },
     );
   }
+
+  previewReport(period: string, file: File) {
+    const formData = new FormData();
+    formData.append('period', period);
+    formData.append('file', file);
+
+    return this.http.post<TimeClockImport>(
+      `${this.apiUrl}/time-clock-imports/preview`,
+      formData,
+      { headers: this.authService.authHeaders() },
+    );
+  }
+
+  confirmImport(importId: string) {
+    return this.http.post<TimeClockImport>(
+      `${this.apiUrl}/time-clock-imports/${importId}/confirm`,
+      {},
+      { headers: this.authService.authHeaders() },
+    );
+  }
 }

@@ -31,6 +31,21 @@ export class TimeClockController {
     return this.timeClockService.getImport(id);
   }
 
+  @Post('preview')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
+  previewReport(
+    @Body() dto: ImportTimeClockDto,
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.timeClockService.previewReport(dto, file, user);
+  }
+
+  @Post(':id/confirm')
+  confirmImport(@Param('id') id: string) {
+    return this.timeClockService.confirmImport(id);
+  }
+
   @Post()
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
   importReport(
